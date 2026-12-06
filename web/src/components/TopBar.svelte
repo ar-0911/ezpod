@@ -32,7 +32,7 @@
     {#if t.onair?.active}
       <button class="onair tap" onclick={() => (store.meetingDismissed = false)}><span class="dot"></span>ON AIR</button>
     {/if}
-    {#if link.cls === 'bad'}<span class="state">{link.label}</span>{/if}
+    {#if link.cls === 'bad' || link.label === 'Wi-Fi'}<span class="state {link.cls}">{link.label}</span>{/if}
     <span class="conn {link.cls}" title={`${link.label}${t.link?.device ? ' · ' + t.link.device : ''}`}></span>
   </div>
 </header>
@@ -55,6 +55,7 @@
   .conn.ok { background: var(--green); box-shadow: 0 0 0 4px rgba(48, 209, 88, 0.14); }
   .conn.bad { background: var(--orange); animation: pulse 1.2s infinite; }
   .state { font-size: 12px; font-weight: 600; color: var(--orange); }
+  .state.ok { color: var(--text-3); }
   .onair {
     display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 12px;
     background: var(--red); color: #fff; font-size: 11px; font-weight: 800; letter-spacing: 0.08em;

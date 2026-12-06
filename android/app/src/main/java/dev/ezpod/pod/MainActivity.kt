@@ -6,6 +6,7 @@ import android.app.ActivityManager
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -30,20 +31,19 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
-import java.net.HttpURLConnection
-import java.net.URL
+import android.widget.Toast
 import kotlin.concurrent.thread
 
 /**
- * The whole pod app: a fullscreen, landscape, always-on WebView of the Mac agent's UI at
- * http://localhost:8765 (reached over `adb reverse`). While the agent is unreachable it shows a
- * "Waiting for Mac" screen and polls until the agent answers. Proximity and light readings are
- * pushed into the page as `ezpod:sensor` events.
+ * The whole pod app: a fullscreen, landscape, always-on WebView of the Mac agent's UI.
+ * USB first: http://localhost:8765 over `adb reverse`. When that is down and the phone is paired,
+ * it falls back to the Mac over Wi-Fi, and switches back as soon as USB returns. While neither
+ * answers it shows "Waiting for Mac". Proximity and light readings go to the page as `ezpod:sensor`
+ * events, and the page can dim the screen through the bridge.
  */
 class MainActivity : Activity(), SensorEventListener {
     companion object {
         const val TAG = "ezpod"
-        const val AGENT = "http://localhost:8765"
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -55,6 +55,9 @@ class MainActivity : Activity(), SensorEventListener {
     private var light: Sensor? = null
     private var pageReady = false
     private var probing = false
+    /** Where the page is loaded from: "usb", "wifi" or null while waiting. */
+    @Volatile private var mode: String? = null
+    private var pairing: Pairing? = null
     private var lastLux = -1f
     private var lastLuxSent = 0L
     private var lastNear: Boolean? = null
@@ -91,8 +94,28 @@ class MainActivity : Activity(), SensorEventListener {
         sensors = getSystemService(Context.SENSOR_SERVICE) as SensorManager
         proximity = sensors.getDefaultSensor(Sensor.TYPE_PROXIMITY)
         light = sensors.getDefaultSensor(Sensor.TYPE_LIGHT)
+        pairing = Pairing.load(this)
+        handlePairing(intent)
         showWaiting("Connecting…")
         probe()
+        watch()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handlePairing(intent)
+    }
+
+    /** Pairing arrives from the Mac over adb (`--es pair <link>`) or from scanning its QR code (an ezpod:// link). */
+    private fun handlePairing(intent: Intent?) {
+        val p = Pairing.parse(intent?.getStringExtra("pair") ?: intent?.dataString) ?: return
+        if (p == pairing) return
+        p.save(this)
+        pairing = p
+        Log.i(TAG, "paired with ${p.name} at ${p.host}:${p.port}")
+        if (intent?.data != null) Toast.makeText(this, "Paired with ${p.name} over Wi-Fi", Toast.LENGTH_SHORT).show()
+        if (mode == null && !probing) probe()
     }
 
     override fun onResume() {
@@ -137,37 +160,81 @@ class MainActivity : Activity(), SensorEventListener {
 
     // ---- connection ----------------------------------------------------------------------------
 
-    /** Poll the agent until it answers, then load the UI. */
+    /** Poll until the agent answers, USB first, then Wi-Fi if paired; then load the UI from there. */
     private fun probe() {
         if (probing) return
         probing = true
         thread(name = "probe") {
             var attempt = 0
-            while (true) {
-                if (reachable()) break
+            var target: Pair<String, String>? = null
+            while (target == null) {
+                target = findAgent(discover = attempt % 4 == 1)
+                if (target != null) break
                 attempt++
-                main.post { showWaiting(if (attempt < 3) "Connecting…" else "Is ezpod running on the Mac and the cable plugged in?") }
+                main.post { showWaiting(if (attempt < 3) "Connecting…" else waitingHint()) }
                 Thread.sleep(if (attempt < 10) 1500L else 3000L)
             }
+            val (m, url) = target!!
             main.post {
                 probing = false
-                Log.i(TAG, "agent reachable, loading UI")
-                pageReady = false
-                web.loadUrl(AGENT)
+                load(m, url)
             }
         }
     }
 
-    private fun reachable(): Boolean = try {
-        val c = URL("$AGENT/").openConnection() as HttpURLConnection
-        c.connectTimeout = 1500; c.readTimeout = 1500
-        val ok = c.responseCode in 200..399
-        c.disconnect(); ok
-    } catch (_: Exception) { false }
+    private fun waitingHint() = if (pairing == null) "Is ezpod running on the Mac and the cable plugged in?"
+        else "Plug in the cable, or check the phone and ${pairing?.name ?: "the Mac"} are on the same Wi-Fi."
+
+    /** Returns (mode, url) for the first reachable agent. Runs off the main thread. */
+    private fun findAgent(discover: Boolean): Pair<String, String>? {
+        if (Link.reachable(Link.USB)) return "usb" to Link.USB
+        var p = pairing ?: return null
+        if (Link.reachable(p.base)) return "wifi" to p.pageUrl
+        if (discover) {
+            val found = Link.discover(this, p.name) ?: return null
+            if (found.first != p.host || found.second != p.port) {
+                p = p.copy(host = found.first, port = found.second)
+                p.save(this); pairing = p
+                Log.i(TAG, "Mac moved to ${p.host}:${p.port}")
+            }
+            if (Link.reachable(p.base)) return "wifi" to p.pageUrl
+        }
+        return null
+    }
+
+    private fun load(m: String, url: String) {
+        Log.i(TAG, "agent reachable over $m, loading UI")
+        mode = m
+        pageReady = false
+        web.loadUrl(url)
+    }
+
+    /** Every 4 s: move back to USB when it returns while on Wi-Fi, and notice USB dropping out. */
+    private fun watch() {
+        thread(name = "watch", isDaemon = true) {
+            while (true) {
+                Thread.sleep(4000)
+                val m = mode ?: continue
+                val usb = Link.reachable(Link.USB)
+                if (m == "wifi" && usb) main.post { if (mode == "wifi") load("usb", Link.USB) }
+                else if (m == "usb" && !usb) main.post { if (mode == "usb" && !probing) { lost() } }
+            }
+        }
+    }
+
+    private fun lost() {
+        mode = null
+        pageReady = false
+        showWaiting("Waiting for the Mac…")
+        probe()
+    }
+
+    private fun isAgentUrl(url: String): Boolean =
+        url.startsWith(Link.USB) || pairing?.let { url.startsWith(it.base) } == true
 
     private inner class Client : WebViewClient() {
         override fun onPageFinished(view: WebView, url: String) {
-            if (url.startsWith(AGENT) && !probing) {
+            if (isAgentUrl(url) && !probing) {
                 pageReady = true
                 hideWaiting()
                 pushState()
@@ -177,10 +244,8 @@ class MainActivity : Activity(), SensorEventListener {
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
             if (request.isForMainFrame) {
                 Log.w(TAG, "load failed: ${error.description}")
-                pageReady = false
                 view.loadUrl("about:blank")
-                showWaiting("Waiting for the Mac…")
-                probe()
+                lost()
             }
         }
 
@@ -188,13 +253,21 @@ class MainActivity : Activity(), SensorEventListener {
 
         // Links to anywhere else stay out of the pod.
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
-            !request.url.toString().startsWith(AGENT)
+            !isAgentUrl(request.url.toString())
     }
 
     /** Called by the page when its WebSocket has been down for a while: reload once the agent is back. */
     inner class Bridge {
         @JavascriptInterface fun isNative(): Boolean = true
-        @JavascriptInterface fun agentLost() { main.post { if (!probing) { showWaiting("Waiting for the Mac…"); pageReady = false; probe() } } }
+        @JavascriptInterface fun agentLost() { main.post { if (!probing) lost() } }
+        /** Ambient mode: dim the screen right down; awake: back to the system brightness. Works over Wi-Fi too. */
+        @JavascriptInterface fun setDim(dim: Boolean) {
+            main.post {
+                window.attributes = window.attributes.apply {
+                    screenBrightness = if (dim) 0.04f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                }
+            }
+        }
         @JavascriptInterface fun log(msg: String) { Log.i(TAG, "web: $msg") }
     }
 

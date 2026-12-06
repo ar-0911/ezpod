@@ -135,7 +135,15 @@ Launcher icons come from the Mac's own app icons. The weather location defaults 
 
 ### Wi-Fi fallback (off by default)
 
-Set `"wifi": { "enabled": true }` and restart ezpod. It generates a pairing token, binds to all interfaces, and advertises `_ezpod._tcp` over Bonjour. Menu → **Copy Wi-Fi Pod URL** gives `http://<mac>.local:8765/?token=…`; open that once on the phone (the token is remembered). Over the LAN the socket and icons require the token. Chrome doesn't allow the Wake Lock on a plain-HTTP LAN address, so keep *Stay awake* on in Developer options.
+USB stays the main link. With Wi-Fi on, the pod app falls back to the Mac over your home network whenever USB is down (say the phone is on a wall charger), and switches back as soon as the cable is plugged in again.
+
+1. Menu → **Pair Phone over Wi-Fi…**. The first time, ezpod asks to turn Wi-Fi on, generates a pairing token, and restarts. It then listens on all interfaces and advertises `_ezpod._tcp` over Bonjour.
+2. Pair the phone, either way:
+   * plug it in over USB once: ezpod hands the pairing to the app automatically, or
+   * scan the QR code in the pairing window with the phone's camera and open the link in ezpod.
+3. That's it. If the Mac's IP changes, the app finds it again over Bonjour.
+
+Over the LAN the socket and icons need the token. The pod app keeps the screen on and dims itself while ambient, so this also works without adb; only the adb brightness levels (`pod.brightnessActive` / `pod.brightnessIdle`) need USB. **Copy Wi-Fi Pod URL** still gives a `http://<mac>.local:8765/?token=…` link for a plain browser.
 
 ## Development
 
