@@ -1,6 +1,7 @@
 import Foundation
 import AppKit
 import ServiceManagement
+import Security
 import EzpodCore
 
 /// Shared, reloadable config.
@@ -61,6 +62,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, @unche
 
     static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev" }
     static var isBundled: Bool { Bundle.main.bundleIdentifier == "dev.ezpod.agent" }
+    /// EZPOD_NO_PROMPTS=1 skips permission prompts (for automated test runs).
+    static var mayPrompt: Bool { isBundled && ProcessInfo.processInfo.environment["EZPOD_NO_PROMPTS"] == nil }
 
     var port: Int { options.port ?? config.value.port }
 
@@ -85,7 +88,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, @unche
         browser.start()
         ShortcutsModule(hub: hub, config: config).start()
         // TCC prompts need the usage strings in the app's Info.plist: only ask when running as ezpod.app.
-        calendar.start(requestAccess: Self.isBundled)
+        calendar.start(requestAccess: Self.mayPrompt)
         WeatherModule(hub: hub, config: config).start()
         dev.start()
         TimerModule(hub: hub).start()
@@ -101,6 +104,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, @unche
         hub.onClientsChanged = { [weak self] _ in DispatchQueue.main.async { self?.adb.publish(); self?.refreshMenu() } }
         adb.onChange = { [weak self] _ in DispatchQueue.main.async { self?.refreshMenu() } }
 
+        ensureWiFiToken()
         let cfg = config.value
         let server = PodServer(hub: hub, port: port, webRoot: webRoot(), lanEnabled: cfg.wifi.enabled, token: cfg.wifi.token)
         Task.detached {
@@ -109,7 +113,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, @unche
                 await MainActor.run { self.statusLine.title = "Server error: port \(self.port) in use?" }
             }
         }
-        if cfg.wifi.enabled { publishBonjour() }
+        if cfg.wifi.enabled && Self.mayPrompt { publishBonjour() }
         Log.info("ezpod \(Self.version) on http://127.0.0.1:\(port) (web root \(webRoot()))\(cfg.wifi.enabled ? " + LAN" : "")")
         if options.openBrowser { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.openUI() } }
     }
@@ -132,6 +136,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, @unche
             dir = dir.deletingLastPathComponent()
         }
         return FileManager.default.currentDirectoryPath + "/web/dist"
+    }
+
+    /// The LAN fallback needs a pairing token; make one the first time Wi-Fi is enabled.
+    func ensureWiFiToken() {
+        var cfg = config.value
+        guard cfg.wifi.enabled, cfg.wifi.token.count < 16 else { return }
+        var bytes = [UInt8](repeating: 0, count: 18)
+        _ = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
+        cfg.wifi.token = Data(bytes).base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
+        try? ConfigStore.save(cfg, to: config.url)
+        config.reload()
+        Log.info("generated a Wi-Fi pairing token")
+    }
+
+    var lanURL: String? {
+        let cfg = config.value
+        guard cfg.wifi.enabled else { return nil }
+        let host = (ProcessInfo.processInfo.hostName as NSString).deletingPathExtension
+        return "http://\(host).local:\(port)/?token=\(cfg.wifi.token)"
+    }
+
+    @objc func copyLanURL() {
+        guard let url = lanURL else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(url, forType: .string)
     }
 
     func publishBonjour() {
@@ -157,6 +187,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, @unche
         menu.addItem(deviceLine)
         menu.addItem(.separator())
         menu.addItem(withTitle: "Open UI in Browser", action: #selector(openUI), keyEquivalent: "o").target = self
+        let lan = NSMenuItem(title: "Copy Wi-Fi Pod URL", action: #selector(copyLanURL), keyEquivalent: "")
+        lan.target = self
+        lan.isHidden = !config.value.wifi.enabled
+        menu.addItem(lan)
         menu.addItem(withTitle: "Open Config…", action: #selector(openConfig), keyEquivalent: ",").target = self
         menu.addItem(withTitle: "Reload Config", action: #selector(reloadConfig), keyEquivalent: "r").target = self
         menu.addItem(withTitle: "Show Log", action: #selector(showLog), keyEquivalent: "").target = self
@@ -193,7 +227,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, @unche
     @objc func openConfig() { NSWorkspace.shared.open(config.url) }
     @objc func reloadConfig() {
         config.reload()
-        Log.info("config reloaded")
+        Log.info("config reloaded (port and Wi-Fi changes need a restart)")
     }
     @objc func showLog() { NSWorkspace.shared.open(Log.fileURL) }
     @objc func askAccessibility() {

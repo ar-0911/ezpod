@@ -65,7 +65,7 @@
           </button>
         </div>
       {:else}
-        <div class="empty">Add local commands under <b>services</b> in config.json{svc?.docker === 'notRunning' ? ' · Docker is not running' : ''}</div>
+        <div class="empty"><span>Add local commands under <b>services</b> in config.json.{svc?.docker === 'notRunning' ? ' Docker is not running.' : ''}</span></div>
       {/each}
       {#if (svc?.items.length ?? 0) > 0 && svc?.docker === 'notRunning'}<div class="note">Docker is not running</div>{/if}
     </div>

@@ -3,13 +3,14 @@
   import type { Output } from '../lib/types'
   import Icon from './Icon.svelte'
 
-  // Segmented switch for the default output. Shows the built-in speakers, headphones, and any other
-  // outputs (max 3), current one always included.
+  // Segmented switch for the default output: the built-in speakers, headphones, and whichever output is
+  // current. Other outputs (a monitor, AirPlay) appear here only while selected on the Mac.
   const a = $derived(store.topics.audio)
   const outs = $derived.by(() => {
     if (!a) return [] as Output[]
-    const rank = (o: Output) => (o.id === a.output ? 0 : o.kind === 'laptop' ? 1 : o.kind === 'headphones' ? 2 : 3)
-    const pick = [...a.outputs].sort((x, y) => rank(x) - rank(y)).slice(0, 3)
+    const keep = a.outputs.filter((o) => o.id === a.output || o.kind === 'laptop' || o.kind === 'headphones')
+    const rank = (o: Output) => (o.id === a.output ? 0 : o.kind === 'laptop' ? 1 : 2)
+    const pick = keep.sort((x, y) => rank(x) - rank(y)).slice(0, 3)
     return pick.sort((x, y) => (x.kind === 'laptop' ? -1 : y.kind === 'laptop' ? 1 : x.name.localeCompare(y.name)))
   })
   const short = (o: Output) => o.kind === 'laptop' ? o.name.replace(/ Speakers$/, '') : o.name.replace(/^WH-1000/, '')

@@ -1,0 +1,164 @@
+# ezpod
+
+ezpod turns a spare Android phone (built for a **Samsung Galaxy F41**, Android 12, Chrome) into a Stream Deck–style control pod for a Mac. The phone sits docked in landscape and shows a 892×412 dark UI. The Mac runs a small menu-bar agent that the phone talks to over USB.
+
+```
+┌──────────── phone (Chrome, PWA) ────────────┐        ┌──────────────── Mac ────────────────┐
+│  Svelte UI  ── WebSocket ws://localhost:8765/ws ──▶  │  ezpod.app (menu bar)                │
+│                (adb reverse tcp:8765 over USB)       │  HTTP + WS on 127.0.0.1:8765         │
+└──────────────────────────────────────────────┘       │  CoreAudio · AppleScript · EventKit… │
+                                                        └──────────────────────────────────────┘
+```
+
+* `agent/` — Swift package. `EzpodCore` (protocol, config, process filter, timer; unit-tested) and `EzpodAgent` (the macOS 14+ menu-bar app: Hummingbird 2 server, adb watcher, feature modules).
+* `web/` — Vite + Svelte 5 + TypeScript UI, built into `ezpod.app/Contents/Resources/web`. Inter is bundled (no CDN).
+* `scripts/build.sh` — builds both and packages `build/ezpod.app`.
+
+## What's on the pod
+
+| Tab | What it does |
+| --- | --- |
+| **Home** | Spotify now playing (art, progress, shuffle, prev, play/pause, next, like) · 8 launchers · clock, weather, next calendar event with countdown · top 3 CPU users with quit · volume and brightness sliders, mic and Focus toggles |
+| **Media** | Big Spotify player with scrubber and Liked/Shuffle/Repeat chips · recently played · audio output switch (MacBook Air ↔ WH-1000XM5) · YouTube in Dia (title, state, time, −10 s, play/pause, +10 s, fullscreen) |
+| **Processes** | Your apps and background processes with CPU and memory, All/Apps/Background filter, sort menu. Tap **Quit** to close; hold it to arm **Force quit** (the row turns red with Cancel / Force quit) |
+| **System** | CPU, memory, battery, network with sparklines · Focus modes · Night Shift, lock screen, display off, keep awake · 4 Shortcuts |
+| **Dev** | Your GitHub PRs with check status · start/stop local services and Docker containers · Focus / Timer / Stopwatch with a progress ring |
+
+Plus two overlays:
+
+* **Meeting** opens by itself when the Mac's camera or mic goes live: red edge glow, Mute / Camera off / Share screen / Leave (hold), a big ON AIR card, output switch and call volume. **Hide** tucks it away; the ON AIR pill in the top bar brings it back.
+* **Ambient** after the Mac and the pod have both been idle (3 min by default): a huge thin clock, date, weather, next event, running timer and the current track. It drifts a few pixels every minute against burn-in. Touching the pod or using the Mac's keyboard/mouse wakes it.
+
+## Build and install on the Mac
+
+Requirements: macOS 14+, Xcode 16+ (Swift 6), Node 20+, and for the phone `adb` (`brew install android-platform-tools`). `gh` is optional (Dev tab PRs), `docker` optional.
+
+```bash
+scripts/build.sh --install
+```
+
+That builds the web UI and a release agent, packages `ezpod.app`, copies it to `/Applications` (or `~/Applications`) and starts it. A grid icon appears in the menu bar. The menu shows whether a pod is connected and which phone is on USB, and has **Open UI in Browser**, **Open Config…**, **Reload Config**, **Show Log**, **Grant Accessibility…**, **Launch at Login** and **Quit**.
+
+The script signs the app with your first *Apple Development* certificate if you have one (override with `EZPOD_SIGN_IDENTITY`). A stable signature matters: macOS ties Accessibility and Automation grants to it, so an ad-hoc signed build loses them on every rebuild.
+
+### Permissions to grant on the Mac
+
+| Permission | Where | Needed for |
+| --- | --- | --- |
+| **Accessibility** | System Settings → Privacy & Security → Accessibility → enable **ezpod** (menu → *Grant Accessibility…* opens it) | Meeting buttons (they send each app's shortcuts), Spotify **Like** (⌥⇧B), YouTube keyboard fallback and fullscreen |
+| **Automation** | Prompts the first time ezpod talks to each app; review under Privacy & Security → Automation | Spotify (player state and controls), Dia (YouTube tabs, Google Meet buttons), System Events |
+| **Calendars** | Prompt on first launch; Privacy & Security → Calendars → ezpod → *Full Access* | Next event and countdown, meeting name in the overlay |
+| **Dia: Allow JavaScript from Apple Events** | In Dia's developer menu/settings (same switch as Chrome's *View → Developer → Allow JavaScript from Apple Events*) | Exact YouTube state, position, play/pause and ±10 s without stealing focus, and clicking Meet's buttons. Without it, ezpod falls back to YouTube's keyboard shortcuts (k, j, l, f) and only shows the tab title |
+
+Nothing else needs a permission. Brightness, Night Shift, volume, mic, stats, processes, on-air detection and adb work without prompts. Camera/mic on-air detection only reads whether a device is in use; it never opens the camera or records audio.
+
+### Focus modes (one-time Shortcuts setup)
+
+macOS has no public API to set a Focus, so ezpod runs Shortcuts with fixed names. In the Shortcuts app create:
+
+| Shortcut name | Action |
+| --- | --- |
+| `ezpod Focus Do Not Disturb` | *Set Focus* → Do Not Disturb → **On** |
+| `ezpod Focus Work` | *Set Focus* → Work → **On** |
+| `ezpod Focus Personal` | *Set Focus* → Personal → **On** |
+| `ezpod Focus Sleep` | *Set Focus* → Sleep → **On** |
+| `ezpod Focus Off` | *Set Focus* → Do Not Disturb → **Off** (turning DND off ends any Focus) |
+
+The pod shows "Shortcut missing" under a mode until its Shortcut exists. ezpod tracks the mode it last set; a Focus changed on the Mac itself isn't read back (reading it needs Full Disk Access, which ezpod doesn't ask for).
+
+## Put it on the phone (Galaxy F41)
+
+1. **Developer options**: Settings → About phone → Software information → tap **Build number** 7 times, enter your PIN.
+2. **USB debugging**: Settings → Developer options → turn on **USB debugging**. While there, optionally turn on **Stay awake** (ezpod also runs `svc power stayon usb`).
+3. Make sure ezpod is running on the Mac, then plug the phone in with a data cable. Accept **Allow USB debugging?** on the phone and tick **Always allow from this computer**.
+4. Within ~3 s ezpod sees the phone, runs `adb reverse tcp:8765 tcp:8765`, keeps the screen on while on USB power, and opens Chrome at `http://localhost:8765`. The menu shows *USB: SM F415F*.
+5. In Chrome: ⋮ → **Install app** (or *Add to Home screen*). Open ezpod from the home screen: it runs fullscreen and landscape. Because it is served from `localhost`, Chrome treats it as a secure context, so the Screen Wake Lock works.
+6. Optional on the phone: Settings → Display → Screen timeout → 10 minutes (belt and braces), and turn off auto-brightness if you want ezpod's adb brightness levels to stick.
+
+If the page says *Connecting to the Mac…*, check `adb devices` shows the phone as `device` (not `unauthorized`), and use the ezpod menu → the phone line, or unplug/replug. The pod reconnects by itself; the top-bar pill shows USB / Wi-Fi / Offline.
+
+### Wake on approach
+
+A web page can't read the F41's proximity sensor. Instead ezpod watches the Mac: any keyboard or mouse input wakes the pod and sets the phone's brightness to `pod.brightnessActive` over adb; after `pod.idleSeconds` without input on the Mac **and** no touch on the pod, it goes ambient and dims to `pod.brightnessIdle`. True wake-on-approach needs a small native Android wrapper (a WebView app that reads `Sensor.TYPE_PROXIMITY`) — a possible follow-up.
+
+## Configuration
+
+`~/Library/Application Support/ezpod/config.json` is created with defaults on first launch. Every key is optional; missing keys keep their defaults. Edit it (menu → *Open Config…*), then *Reload Config* (launchers and Shortcuts refresh within 30 s; `port` and `wifi` need a restart).
+
+```jsonc
+{
+  "port": 8765,
+  "launchers": [                      // Home grid, first 8 shown
+    { "id": "spotify", "label": "Spotify", "kind": "app", "target": "com.spotify.client", "color": "#1DB954" },
+    { "id": "youtube", "label": "YouTube", "kind": "url", "target": "https://www.youtube.com", "app": "company.thebrowser.dia" },
+    { "id": "shortcut", "label": "Shortcut", "kind": "shortcut", "target": "" },   // empty: pick from a list
+    { "id": "add", "label": "Add", "kind": "add", "target": "" }
+  ],
+  "shortcuts": [ { "label": "Start my day", "shortcut": "Start my day", "icon": "sun" } ],   // System tab, 4 slots
+  "focusModes": [ { "label": "Work", "shortcut": "ezpod Focus Work", "icon": "briefcase" } ],
+  "focusOffShortcut": "ezpod Focus Off",
+  "services": [                       // Dev tab switches; run with zsh -lc in their own process group
+    { "id": "site", "name": "site dev server", "command": "npm run dev", "cwd": "~/code/site" }
+  ],
+  "docker": { "enabled": true, "containers": [] },          // [] = every container
+  "weather": { "latitude": 12.9716, "longitude": 77.5946, "name": "Bengaluru", "units": "celsius" },
+  "meetingApps": [                    // keyboard shortcuts sent for Mute / Camera / Share / Leave
+    { "name": "Zoom", "bundleId": "us.zoom.xos", "mute": "cmd+shift+a", "camera": "cmd+shift+v", "share": "cmd+shift+s", "leave": "cmd+w" },
+    { "name": "Google Meet", "bundleId": "", "urlContains": "meet.google.com", "mute": "cmd+d", "camera": "cmd+e", "share": "", "leave": "" }
+  ],
+  "github": { "author": "ar-0911", "repos": [], "refreshSeconds": 120 },
+  "pod": { "launchChrome": true, "stayAwake": true, "brightnessActive": 160, "brightnessIdle": 10, "idleSeconds": 180 },
+  "wifi": { "enabled": false, "token": "" },
+  "browser": { "appName": "Dia", "bundleId": "company.thebrowser.dia" }
+}
+```
+
+Launcher icons come from the Mac's own app icons. The weather location defaults to Bengaluru (the Mac's time zone is Asia/Kolkata); set your own coordinates. Logs: `~/Library/Logs/ezpod/agent.log`, and `service-<id>.log` for each service.
+
+### Wi-Fi fallback (off by default)
+
+Set `"wifi": { "enabled": true }` and restart ezpod. It generates a pairing token, binds to all interfaces, and advertises `_ezpod._tcp` over Bonjour. Menu → **Copy Wi-Fi Pod URL** gives `http://<mac>.local:8765/?token=…`; open that once on the phone (the token is remembered). Over the LAN the socket and icons require the token. Chrome doesn't allow the Wake Lock on a plain-HTTP LAN address, so keep *Stay awake* on in Developer options.
+
+## Development
+
+```bash
+cd agent && swift build && swift test          # agent + unit tests
+cd web && npm install && npm run build         # web UI → web/dist
+agent/.build/debug/ezpod --open                # serves web/dist on :8765 and opens a browser
+cd web && npm run dev                          # hot reload on :5173, proxies /ws to the agent
+```
+
+**Demo mode**: open `http://localhost:8765/?demo` (or the Vite dev server with `?demo`) for a fake Mac with sample data — useful for design work without the agent. Add `&tab=media|processes|system|dev`, `&overlay=meeting` or `&overlay=ambient`. Use a 892×412 viewport to match the F41.
+
+Agent flags: `--port N`, `--web <dir>`, `--config <file>`, `--open`. `EZPOD_NO_PROMPTS=1` suppresses permission prompts (automated tests).
+
+### Protocol
+
+One WebSocket at `/ws`, JSON text frames:
+
+```jsonc
+// Mac → pod
+{ "type": "hello", "protocol": 1, "version": "0.1.0", "host": "…", "now": 1765000000000 }
+{ "type": "state", "topic": "audio", "data": { "volume": 0.37, "muted": false, … } }
+{ "type": "result", "id": "7", "ok": false, "error": "Spotify is not running" }
+// pod → Mac
+{ "type": "action", "id": "7", "name": "spotify.playpause", "args": {} }
+{ "type": "ping" }   // → { "type": "pong" }
+```
+
+On connect the pod gets `hello` and the latest value of every topic. Topics: `audio spotify processes stats battery display focus shortcuts launchers calendar weather browser dev.prs dev.services timer onair presence link agent`. Action names are registered in each module under `agent/Sources/EzpodAgent/Modules`.
+
+## How each feature works, and its limits
+
+* **Processes** — apps from `NSWorkspace` (helpers' CPU/memory summed into their app), background processes from `ps` with real paths via `proc_pidpath`. Only the current user's processes are listed; anything in `/System`, `/usr`, `/bin`, `/sbin`, `/Library/Apple`, plus loginwindow, Dock, Finder, WindowServer and ezpod itself are hidden and refused on quit. CPU is `ps`'s decaying average.
+* **Spotify** — AppleScript. *Like* has no AppleScript command, so it sends Spotify's ⌥⇧B shortcut (briefly focusing Spotify, then returning focus). It toggles, and ezpod can't read whether a track is already liked, so the heart reflects what you pressed on the pod. *Up next* isn't exposed by the desktop app; the Media tab shows recently played tracks instead (the Spotify Web API could add the queue later).
+* **Audio** — CoreAudio: output volume/mute, default output device, mic mute (hardware mute when the device has one, otherwise input volume to 0 and back). Headphone battery comes from `system_profiler` when macOS knows it — AirPods do, the Sony WH-1000XM5 doesn't, so no percentage is shown for it.
+* **Stats** — `host_processor_info`, `vm_statistics64` (Activity Monitor's "Memory Used"), IOPowerSources, `getifaddrs` byte counters on `en*`. No temperature: Apple silicon only exposes it through private SMC sensors.
+* **Display** — brightness of the built-in panel via the private DisplayServices framework (not available with the lid closed), Night Shift via the private CoreBrightness `CBBlueLightClient`, lock via `SACLockScreenImmediate` (falls back to ⌃⌘Q), display sleep via `pmset displaysleepnow`, keep awake via a `caffeinate -di -w <ezpod pid>` child.
+* **YouTube in Dia** — Dia's AppleScript finds the first YouTube tab and runs JavaScript on its `<video>`. Fullscreen needs a real key press, so it always uses the `f` key. Works with Brave/Chrome too (`browser` in config). The open-source mediaremote-adapter wasn't needed because Dia is scriptable.
+* **Calendar** — EventKit, refreshed every minute and on change; skips all-day, cancelled and declined events.
+* **Weather** — Open-Meteo every 15 min, no key.
+* **Dev** — `gh api graphql` with your local `gh` login (author `ar-0911`), every 2 min. Services are child processes in their own process group (stopping kills the whole tree; all are stopped when ezpod quits). Docker via the `docker` CLI when the daemon is running.
+* **Timers** live in the agent so a reload doesn't lose them; a chime plays on the Mac when a countdown ends.
+* **On air** — `kCMIODevicePropertyDeviceIsRunningSomewhere` (cameras) and `kAudioDevicePropertyDeviceIsRunningSomewhere` (mics). Any app using the mic counts, including dictation.
+* **Meeting controls** — each app's own shortcuts sent with CGEvent (needs Accessibility): Zoom ⌘⇧A/⌘⇧V/⌘⇧S/⌘W(+Return), Teams ⌘⇧M/⌘⇧O/⌘⇧E/⌘⇧H, Slack huddles ⌘⇧Space…, Google Meet by clicking its buttons with JavaScript in Dia (⌘D/⌘E fallback). The apps don't report their own mute state, so the pod's Mute button shows what was last pressed.

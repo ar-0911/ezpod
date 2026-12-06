@@ -10,6 +10,7 @@ final class KeySender: @unchecked Sendable {
 
     /// Shows the system prompt that adds ezpod to Accessibility.
     func promptForAccess() {
+        guard AppDelegate.mayPrompt else { return }
         let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
         _ = AXIsProcessTrustedWithOptions(opts)
     }

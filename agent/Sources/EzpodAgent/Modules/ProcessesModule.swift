@@ -26,9 +26,20 @@ final class ProcessesModule: @unchecked Sendable {
         every(2) { [self] in await publish() }
     }
 
+    /// `ps` rows with the real executable path (ps's `comm` is sometimes just argv[0], e.g. "sleep").
     func rows() async -> [PSRow] {
         let r = await Shell.run("/bin/ps", ["-axo", "pid=,uid=,%cpu=,rss=,comm="], timeout: 5)
-        return PSParser.parse(r.out)
+        return PSParser.parse(r.out).map { row in
+            var row = row
+            if let p = Self.executablePath(row.pid) { row.path = p }
+            return row
+        }
+    }
+
+    static func executablePath(_ pid: Int32) -> String? {
+        var buf = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
+        let n = proc_pidpath(pid, &buf, UInt32(buf.count))
+        return n > 0 ? String(cString: buf) : nil
     }
 
     func snapshot() async -> State {
