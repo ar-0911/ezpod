@@ -1,5 +1,6 @@
 import Foundation
 import CoreAudio
+import IOKit.ps
 import EzpodCore
 
 /// Output volume/mute, mic mute, output device switching, and Bluetooth headphone battery (best effort).
@@ -15,6 +16,7 @@ final class AudioModule: @unchecked Sendable {
     /// Input volume before we "muted" a mic that has no mute switch.
     private var savedInputVolume: [AudioObjectID: Float] = [:]
     private var batteries: [String: Int] = [:]
+    private var profilerBatteries: [String: Int] = [:]
 
     init(hub: Hub) { self.hub = hub }
 
@@ -47,7 +49,13 @@ final class AudioModule: @unchecked Sendable {
             publish()
         }
         every(1) { [self] in publish() }
+        every(60) { [self] in
+            let found = Self.accessoryBatteries()
+            lock.withLock { batteries = profilerBatteries.merging(found) { _, ps in ps } }
+        }
         every(300) { [self] in await refreshBatteries() }
+        // First publish shouldn't wait for the timers.
+        Task { try? await Task.sleep(nanoseconds: 300_000_000); publish() }
     }
 
     var micMuted: Bool { state().mic.muted }
@@ -114,7 +122,26 @@ final class AudioModule: @unchecked Sendable {
 
     func publish() { hub.publish("audio", state()) }
 
-    /// macOS only reports battery for some Bluetooth headphones (AirPods, Beats). Sony XM5 usually reports nothing.
+    /// Bluetooth accessories that report battery appear as IOPowerSources (same data as `pmset -g accps`):
+    /// this is where the Sony WH-1000XM5's level shows up (reported over HFP, in 10 % steps), as in Control Center.
+    /// The public IOPSCopyPowerSourcesInfo only lists the Mac's own battery. Accessories come from
+    /// IOKit's exported (undocumented) IOPSCopyPowerSourcesByType(kIOPSSourceForAccessories = 4),
+    /// which is what `pmset -g accps` uses.
+    private typealias ByType = @convention(c) (Int32) -> Unmanaged<CFTypeRef>?
+    private static let copyByType: ByType? = {
+        guard let h = dlopen("/System/Library/Frameworks/IOKit.framework/IOKit", RTLD_LAZY),
+              let sym = dlsym(h, "IOPSCopyPowerSourcesByType") else { return nil }
+        return unsafeBitCast(sym, to: ByType.self)
+    }()
+
+    static func accessoryBatteries() -> [String: Int] {
+        guard let blob = copyByType?(4)?.takeRetainedValue() ?? IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
+              let list = IOPSCopyPowerSourcesList(blob)?.takeRetainedValue() as? [CFTypeRef] else { return [:] }
+        let descs = list.compactMap { IOPSGetPowerSourceDescription(blob, $0)?.takeUnretainedValue() as? [String: Any] }
+        return AccessoryBattery.parse(descs)
+    }
+
+    /// Fallback for devices macOS only reports through system_profiler (some AirPods/Beats).
     func refreshBatteries() async {
         let r = await Shell.run("/usr/sbin/system_profiler", ["SPBluetoothDataType", "-json"], timeout: 20)
         guard r.ok, let data = r.out.data(using: .utf8),
@@ -134,6 +161,9 @@ final class AudioModule: @unchecked Sendable {
                 }
             }
         }
-        lock.withLock { batteries = found }
+        lock.withLock {
+            profilerBatteries = found
+            batteries = found.merging(Self.accessoryBatteries()) { _, ps in ps }
+        }
     }
 }

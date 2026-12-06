@@ -26,7 +26,7 @@
     <button class="o tap" class:on={o.id === a?.output} onclick={() => pick(o)}>
       <Icon name={o.kind} size={18} />
       <span class="n ellipsis">{short(o)}</span>
-      {#if o.battery != null}<span class="b">{o.battery}%</span>{/if}
+      {#if o.battery != null}<span class="b" class:low={o.battery <= 20}>· {o.battery}%</span>{/if}
     </button>
   {:else}
     <div class="muted">No outputs</div>
@@ -38,5 +38,6 @@
   .o { display: flex; align-items: center; justify-content: center; gap: 7px; height: 44px; border-radius: 11px; color: var(--text-2); min-width: 0; padding: 0 8px; }
   .o.on { background: #636366; color: var(--text); }
   .n { font-size: 13px; font-weight: 600; }
-  .b { font-size: 12px; color: var(--green); font-weight: 600; }
+  .b { font-size: 12px; color: var(--text-2); font-weight: 600; margin-left: -3px; }
+  .b.low { color: var(--red); }
 </style>

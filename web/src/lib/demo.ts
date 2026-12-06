@@ -19,7 +19,7 @@ export function startDemo(store: { topics: Topics; now: number; tab: string; las
   t.battery = { present: true, percent: 82, charging: false, pluggedIn: true, minutesLeft: null }
   t.audio = {
     volume: 0.56, muted: false, mic: { muted: false, available: true, name: 'MacBook Air Microphone', live: false },
-    outputs: [{ id: 75, name: 'MacBook Air Speakers', kind: 'laptop' }, { id: 99, name: 'WH-1000XM5', kind: 'headphones', battery: null }],
+    outputs: [{ id: 75, name: 'MacBook Air Speakers', kind: 'laptop' }, { id: 99, name: 'WH-1000XM5', kind: 'headphones', battery: 80 }],
     output: 99, outputName: 'WH-1000XM5',
   }
   t.spotify = {
