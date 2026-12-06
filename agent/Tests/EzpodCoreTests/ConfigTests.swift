@@ -60,4 +60,16 @@ import Testing
         let problems = c.validate()
         #expect(problems.count == 5)
     }
+
+    @Test func partialSectionsKeepTheirOtherDefaults() throws {
+        let json = #"{ "port": 8799, "wifi": { "enabled": true }, "pod": { "serial": "none", "launchChrome": false } }"#
+        let c = try ConfigStore.decode(Data(json.utf8))
+        #expect(c.port == 8799)
+        #expect(c.wifi.enabled)
+        #expect(c.wifi.token == Config.default.wifi.token)
+        #expect(c.pod.serial == "none")
+        #expect(!c.pod.launchChrome)
+        #expect(c.pod.idleSeconds == Config.default.pod.idleSeconds)
+        #expect(c.launchers == Config.default.launchers)
+    }
 }
