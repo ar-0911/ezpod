@@ -1,0 +1,98 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>ezpod Home</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#000;-webkit-font-smoothing:antialiased}
+a{color:#0A84FF;text-decoration:none}a:hover{color:#409CFF}
+button{font-family:inherit;cursor:pointer}
+</style>
+</head><body>
+<div style="width:892px;height:412px;box-sizing:border-box;background:#000;color:#F5F5F7;font-family:Inter,-apple-system,system-ui,sans-serif;padding:10px 14px 14px;display:flex;flex-direction:column;gap:10px">
+
+  <div style="height:32px;display:flex;align-items:center;justify-content:space-between">
+    <nav aria-label="Pages" style="display:flex;gap:2px;padding:3px;background:#1C1C1E;border-radius:10px;border:1px solid rgba(255,255,255,0.07)">
+      <a href="home.html" style="padding:4px 14px;border-radius:7px;background:#3A3A3C;color:#F5F5F7;font-size:13px;font-weight:600">Home</a>
+      <a href="media.html" style="padding:4px 14px;border-radius:7px;color:#AEAEB2;font-size:13px;font-weight:500">Media</a>
+      <a href="processes.html" style="padding:4px 14px;border-radius:7px;color:#AEAEB2;font-size:13px;font-weight:500">Processes</a>
+      <a href="system.html" style="padding:4px 14px;border-radius:7px;color:#AEAEB2;font-size:13px;font-weight:500">System</a>
+      <a href="dev.html" style="padding:4px 14px;border-radius:7px;color:#AEAEB2;font-size:13px;font-weight:500">Dev</a>
+    </nav>
+    <div style="display:flex;align-items:center;gap:12px;font-size:13px;color:#AEAEB2">
+      <span style="display:flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:rgba(48,209,88,0.14);color:#30D158;font-weight:600"><span style="width:7px;height:7px;border-radius:50%;background:#30D158"></span>USB</span>
+      <span style="display:flex;align-items:center;gap:6px"><svg aria-hidden="true" width="22" height="12" viewBox="0 0 22 12" fill="none" stroke="#AEAEB2" stroke-width="1.2"><rect x="0.6" y="0.6" width="18" height="10.8" rx="3"/><rect x="2.4" y="2.4" width="12" height="7.2" rx="1.6" fill="#F5F5F7" stroke="none"/><path d="M20.6 4.2v3.6"/></svg>84%</span>
+      <span style="font-weight:600;color:#F5F5F7">14:32</span>
+    </div>
+  </div>
+
+  <div style="flex-grow:1;display:grid;grid-template-columns:repeat(3, minmax(0, 1fr));grid-template-rows:repeat(2, minmax(0, 1fr));gap:10px;min-height:0">
+
+    <section aria-label="Now playing" style="grid-row:span 2;background:#1C1C1E;border:1px solid rgba(255,255,255,0.07);border-radius:22px;padding:16px;display:flex;flex-direction:column;gap:12px;box-sizing:border-box">
+      <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#AEAEB2;font-weight:600;letter-spacing:0.02em"><span style="display:flex;align-items:center;gap:6px"><span style="width:8px;height:8px;border-radius:50%;background:#30D158"></span>SPOTIFY</span><span>MacBook Air</span></div>
+      <div style="display:flex;gap:14px;align-items:center">
+        <div role="img" aria-label="Album art" style="width:96px;height:96px;flex-shrink:0;border-radius:14px;background:#2C2C2E;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#636366" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
+        <div style="display:flex;flex-direction:column;gap:4px;min-width:0">
+          <div style="font-size:19px;font-weight:700;line-height:1.2">Track name</div>
+          <div style="font-size:14px;color:#AEAEB2">Artist</div>
+          <div style="font-size:12px;color:#8E8E93">Album</div>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <div style="height:4px;border-radius:2px;background:#3A3A3C"><div style="width:38%;height:4px;border-radius:2px;background:#F5F5F7"></div></div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:#8E8E93;font-variant-numeric:tabular-nums"><span>1:24</span><span>-2:13</span></div>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-top:auto">
+        <button aria-label="Shuffle" style="width:40px;height:44px;border:none;background:none;border-radius:12px;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#AEAEB2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
+        <button aria-label="Previous" style="width:52px;height:52px;border:none;background:none;border-radius:14px;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="#F5F5F7"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+        <button aria-label="Pause" style="width:60px;height:60px;border:none;background:#F5F5F7;border-radius:50%;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="#000"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg></button>
+        <button aria-label="Next" style="width:52px;height:52px;border:none;background:none;border-radius:14px;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="#F5F5F7"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+        <button aria-label="Like" style="width:40px;height:44px;border:none;background:none;border-radius:12px;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="#30D158" stroke="#30D158" stroke-width="1.8" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button>
+      </div>
+    </section>
+
+    <section aria-label="Launchers" style="background:#1C1C1E;border:1px solid rgba(255,255,255,0.07);border-radius:22px;padding:12px;display:grid;grid-template-columns:repeat(4, minmax(0, 1fr));grid-template-rows:repeat(2, minmax(0, 1fr));gap:6px;box-sizing:border-box">
+      <button style="border:none;background:none;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;color:#E5E5EA;font-size:11px"><span style="width:44px;height:44px;border-radius:11px;background:#1DB954;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round"><path d="M6 9.5c4-1.3 8.5-1 12 1M7 13c3.2-1 6.8-.7 9.5.8M8 16.3c2.4-.7 5-.5 7 .6"/></svg></span>Spotify</button>
+      <button style="border:none;background:none;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;color:#E5E5EA;font-size:11px"><span style="width:44px;height:44px;border-radius:11px;background:#FF3B30;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="#fff"><path d="M9 7v10l8-5z"/></svg></span>YouTube</button>
+      <button style="border:none;background:none;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;color:#E5E5EA;font-size:11px"><span style="width:44px;height:44px;border-radius:11px;background:#E5E5EA;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1C1C1E" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.5 2.6 2.5 13.4 0 16"/></svg></span>Dia</button>
+      <button style="border:none;background:none;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;color:#E5E5EA;font-size:11px"><span style="width:44px;height:44px;border-radius:11px;background:#2C2C2E;border:1px solid #48484A;box-sizing:border-box;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F5F5F7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 8 4 4-4 4M12 16h6"/></svg></span>Terminal</button>
+      <button style="border:none;background:none;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;color:#E5E5EA;font-size:11px"><span style="width:44px;height:44px;border-radius:11px;background:#0A84FF;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></svg></span>VS Code</button>
+      <button style="border:none;background:none;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;color:#E5E5EA;font-size:11px"><span style="width:44px;height:44px;border-radius:11px;background:#5E5CE6;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg></span>Shortcut</button>
+      <button style="border:none;background:none;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;color:#E5E5EA;font-size:11px"><span style="width:44px;height:44px;border-radius:11px;background:#25D366;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 18.8z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 .8a4 4 0 0 1-1.8-1.8l.8-1-1-2z" fill="#fff" stroke="none"/></svg></span>WhatsApp</button>
+      <button style="border:1px dashed #48484A;background:none;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;color:#8E8E93;font-size:11px"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#8E8E93" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add</button>
+    </section>
+
+    <section aria-label="Clock and calendar" style="background:#1C1C1E;border:1px solid rgba(255,255,255,0.07);border-radius:22px;padding:16px;display:flex;flex-direction:column;justify-content:space-between;box-sizing:border-box">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div>
+          <div style="font-size:12px;color:#FF453A;font-weight:700;letter-spacing:0.04em">SUN 6 DEC</div>
+          <div style="font-size:46px;font-weight:300;line-height:1.05;font-variant-numeric:tabular-nums;letter-spacing:-0.02em">14:32</div>
+        </div>
+        <div aria-label="Weather" style="display:flex;flex-direction:column;align-items:flex-end;gap:2px">
+          <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FFD60A" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="9" r="3.2"/><path d="M9 2.5v1.3M2.5 9h1.3M4.4 4.4l.9.9M13.6 4.4l-.9.9"/><path d="M8 19.5h9a3.5 3.5 0 0 0 .4-7 5 5 0 0 0-9.6 1.2A2.9 2.9 0 0 0 8 19.5z" stroke="#E5E5EA" fill="#1C1C1E"/></svg>
+          <span style="font-size:20px;font-weight:600;font-variant-numeric:tabular-nums">18°</span>
+          <span style="font-size:11px;color:#AEAEB2">Partly cloudy</span>
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;align-items:stretch">
+        <span style="width:4px;border-radius:2px;background:#0A84FF"></span>
+        <div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:14px;font-weight:600">[Next event]</span><span style="font-size:12px;color:#AEAEB2">in 25 min · 15:00</span></div>
+      </div>
+    </section>
+
+    <section aria-label="Top processes" style="background:#1C1C1E;border:1px solid rgba(255,255,255,0.07);border-radius:22px;padding:12px 12px 10px 14px;display:flex;flex-direction:column;gap:2px;box-sizing:border-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:600;color:#AEAEB2;letter-spacing:0.02em;padding-bottom:4px"><span>TOP CPU</span><a href="processes.html" style="font-size:12px;font-weight:600">See all</a></div>
+      <div style="display:flex;align-items:center;gap:10px;height:40px"><span style="width:26px;height:26px;border-radius:7px;background:#E5E5EA"></span><span style="flex-grow:1;font-size:14px;font-weight:500">Dia</span><span style="font-size:13px;color:#FF9F0A;font-variant-numeric:tabular-nums;font-weight:600">42%</span><button aria-label="Quit Dia" style="width:32px;height:32px;border:none;border-radius:50%;background:#2C2C2E;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FF453A" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+      <div style="display:flex;align-items:center;gap:10px;height:40px"><span style="width:26px;height:26px;border-radius:7px;background:#636366"></span><span style="flex-grow:1;font-size:14px;font-weight:500">node</span><span style="font-size:13px;color:#E5E5EA;font-variant-numeric:tabular-nums">18%</span><button aria-label="Quit node" style="width:32px;height:32px;border:none;border-radius:50%;background:#2C2C2E;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FF453A" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+      <div style="display:flex;align-items:center;gap:10px;height:40px"><span style="width:26px;height:26px;border-radius:7px;background:#0A84FF"></span><span style="flex-grow:1;font-size:14px;font-weight:500">VS Code</span><span style="font-size:13px;color:#E5E5EA;font-variant-numeric:tabular-nums">9%</span><button aria-label="Quit VS Code" style="width:32px;height:32px;border:none;border-radius:50%;background:#2C2C2E;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FF453A" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    </section>
+
+    <section aria-label="Quick controls" style="background:#1C1C1E;border:1px solid rgba(255,255,255,0.07);border-radius:22px;padding:12px;display:flex;flex-direction:column;gap:8px;box-sizing:border-box">
+      <div style="height:40px;border-radius:12px;background:#2C2C2E;position:relative;overflow:hidden;display:flex;align-items:center"><div style="position:absolute;left:0;top:0;bottom:0;width:62%;background:#E5E5EA"></div><svg aria-hidden="true" style="position:relative;margin-left:12px" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1C1C1E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4zM16.5 8.5a5 5 0 0 1 0 7"/></svg><span style="position:relative;margin-left:8px;font-size:13px;font-weight:600;color:#1C1C1E">Volume</span></div>
+      <div style="height:40px;border-radius:12px;background:#2C2C2E;position:relative;overflow:hidden;display:flex;align-items:center"><div style="position:absolute;left:0;top:0;bottom:0;width:75%;background:#E5E5EA"></div><svg aria-hidden="true" style="position:relative;margin-left:12px" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1C1C1E" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><span style="position:relative;margin-left:8px;font-size:13px;font-weight:600;color:#1C1C1E">Brightness</span></div>
+      <div style="flex-grow:1;display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:8px">
+        <button aria-pressed="false" style="border:none;border-radius:12px;background:#2C2C2E;color:#F5F5F7;display:flex;align-items:center;gap:8px;padding:0 12px;font-size:13px;font-weight:600"><span style="width:28px;height:28px;border-radius:50%;background:#3A3A3C;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#F5F5F7" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span>Mic on</button>
+        <button aria-pressed="true" style="border:none;border-radius:12px;background:#5E5CE6;color:#fff;display:flex;align-items:center;gap:8px;padding:0 12px;font-size:13px;font-weight:600"><span style="width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,0.22);display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="#fff"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></span>Focus</button>
+      </div>
+    </section>
+
+  </div>
+</div>
+</body></html>
