@@ -19,7 +19,7 @@ import Testing
         #expect(cfg.port == 9000)
         #expect(cfg.weather.name == "X")
         #expect(cfg.launchers == Config.default.launchers)
-        #expect(cfg.github.author == "ar-0911")
+        #expect(cfg.github.author == "@me")
     }
 
     @Test func roundTripsThroughDisk() throws {

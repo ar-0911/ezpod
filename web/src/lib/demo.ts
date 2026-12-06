@@ -88,10 +88,10 @@ export function startDemo(store: { topics: Topics; now: number; tab: string; las
   t.browser = { app: 'Dia', running: true, jsAllowed: true, tab: { title: 'How a Stream Deck works — teardown', playing: false, position: 312, duration: 1104, positionAt: now, url: 'https://www.youtube.com/watch?v=demo' } }
   t['dev.prs'] = {
     updatedAt: now, items: [
-      { repo: 'ar-0911/ezpod', number: 4, title: 'Meeting overlay with hold-to-leave', status: 'running', url: '#', updatedAt: new Date(now - 6e5).toISOString(), draft: false, additions: 312, deletions: 40 },
-      { repo: 'ar-0911/saswatch', number: 2, title: 'iPhone pairing, notifications, calls, media', status: 'passing', url: '#', updatedAt: new Date(now - 3.6e6 * 5).toISOString(), draft: false, review: 'APPROVED', additions: 10274, deletions: 123 },
-      { repo: 'ar-0911/ezpod', number: 3, title: 'Processes table: sort menu', status: 'failed', url: '#', updatedAt: new Date(now - 3.6e6 * 26).toISOString(), draft: false, additions: 88, deletions: 12 },
-      { repo: 'ar-0911/saswatch', number: 1, title: 'Watch icon and playlist status', status: 'merged', url: '#', updatedAt: new Date(now - 3.6e6 * 50).toISOString(), draft: false, additions: 54, deletions: 28 },
+      { repo: 'you/ezpod', number: 4, title: 'Meeting overlay with hold-to-leave', status: 'running', url: '#', updatedAt: new Date(now - 6e5).toISOString(), draft: false, additions: 312, deletions: 40 },
+      { repo: 'you/watch-app', number: 2, title: 'Pairing, notifications, calls, media', status: 'passing', url: '#', updatedAt: new Date(now - 3.6e6 * 5).toISOString(), draft: false, review: 'APPROVED', additions: 10274, deletions: 123 },
+      { repo: 'you/ezpod', number: 3, title: 'Processes table: sort menu', status: 'failed', url: '#', updatedAt: new Date(now - 3.6e6 * 26).toISOString(), draft: false, additions: 88, deletions: 12 },
+      { repo: 'you/watch-app', number: 1, title: 'App icon and playlist status', status: 'merged', url: '#', updatedAt: new Date(now - 3.6e6 * 50).toISOString(), draft: false, additions: 54, deletions: 28 },
     ],
   }
   t['dev.services'] = {

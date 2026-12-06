@@ -157,7 +157,7 @@ public struct Config: Codable, Equatable, Sendable {
             .init(name: "Slack", bundleId: "com.tinyspeck.slackmacgap", mute: "cmd+shift+space", camera: "cmd+shift+v", share: "cmd+shift+s", leave: "cmd+shift+h"),
             .init(name: "FaceTime", bundleId: "com.apple.FaceTime", mute: "", camera: "", share: "", leave: ""),
         ],
-        github: GitHub(author: "ar-0911"),
+        github: GitHub(author: "@me"),
         pod: Pod(),
         wifi: WiFi(),
         browser: Browser(appName: "Dia", bundleId: "company.thebrowser.dia")
