@@ -63,6 +63,8 @@ public struct ProcessFilter: Sendable {
         guard !protectedPIDs.contains(row.pid) else { return false }
         guard !protectedNames.contains(row.name) else { return false }
         guard !isSystemPath(row.path) else { return false }
+        // ps shows exited-but-unreaped processes as "(name)"; there's nothing to quit.
+        if row.path.hasPrefix("(") { return false }
         // Apple's own app-bundle helpers inside /Applications are fine; XPC services of the OS are not.
         if row.path.contains("/System/Library/") { return false }
         return true

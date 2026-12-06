@@ -47,15 +47,19 @@
 
   function touched() {
     store.lastTouch = Date.now()
-    // Go fullscreen on the first touch when not installed as a PWA.
-    if (/Android/i.test(navigator.userAgent) && !document.fullscreenElement && !matchMedia('(display-mode: fullscreen)').matches) {
-      document.documentElement.requestFullscreen?.().catch(() => {})
-    }
     if (!lock) keepAwake()
+  }
+
+  // Go fullscreen on a tap when not installed as a PWA. Must run on pointerup: for touch input Chrome only
+  // grants the user activation that requestFullscreen needs on pointerup/click, not pointerdown.
+  function released() {
+    if (/Android/i.test(navigator.userAgent) && !document.fullscreenElement && !matchMedia('(display-mode: fullscreen)').matches) {
+      document.documentElement.requestFullscreen?.({ navigationUI: 'hide' } as FullscreenOptions).catch(() => {})
+    }
   }
 </script>
 
-<div class="app" onpointerdown={touched} role="presentation">
+<div class="app" onpointerdown={touched} onpointerup={released} role="presentation">
   <TopBar />
   <main>
     {#if store.tab === 'home'}<Home />

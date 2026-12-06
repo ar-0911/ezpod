@@ -34,6 +34,10 @@ import Testing
         #expect(!filter.isVisible(PSRow(pid: 1, uid: me, cpu: 1, rssKB: 1, path: "/sbin/launchd")))
     }
 
+    @Test func hidesExitedProcesses() {
+        #expect(!filter.isVisible(PSRow(pid: 80, uid: me, cpu: 5, rssKB: 0, path: "(adb)")))
+    }
+
     @Test func showsUserProcesses() {
         #expect(filter.isVisible(PSRow(pid: 70, uid: me, cpu: 1, rssKB: 1, path: "/opt/homebrew/bin/node")))
         #expect(filter.isVisible(PSRow(pid: 71, uid: me, cpu: 1, rssKB: 1, path: "node")))

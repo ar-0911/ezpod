@@ -86,10 +86,13 @@ public struct Config: Codable, Equatable, Sendable {
         public var brightnessIdle: Int?
         /// Seconds without keyboard or mouse input on the Mac before the pod goes ambient.
         public var idleSeconds: Int
+        /// adb serial of the pod phone. Empty: the first phone on USB.
+        public var serial: String?
         public init(launchChrome: Bool = true, stayAwake: Bool = true, brightnessActive: Int? = 160,
-                    brightnessIdle: Int? = 10, idleSeconds: Int = 180) {
+                    brightnessIdle: Int? = 10, idleSeconds: Int = 180, serial: String? = nil) {
             self.launchChrome = launchChrome; self.stayAwake = stayAwake
             self.brightnessActive = brightnessActive; self.brightnessIdle = brightnessIdle; self.idleSeconds = idleSeconds
+            self.serial = serial
         }
     }
     public struct WiFi: Codable, Equatable, Sendable {

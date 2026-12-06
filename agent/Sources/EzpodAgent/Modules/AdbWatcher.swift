@@ -51,7 +51,7 @@ final class AdbWatcher: @unchecked Sendable {
         guard let adb = adbPath else { publish(); return }
         let r = await Shell.run(adb, ["devices", "-l"], timeout: 10)
         let devices = AdbParser.parseDevices(r.out)
-        let dev = devices.first { $0.isReady } ?? devices.first
+        let dev = AdbParser.pick(devices, serial: config.value.pod.serial)
         lock.withLock { current = dev; ready = ready.intersection(Set(devices.filter(\.isReady).map(\.serial))) }
         checks += 1
         if let dev, dev.isReady {

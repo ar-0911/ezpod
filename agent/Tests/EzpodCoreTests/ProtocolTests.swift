@@ -58,6 +58,20 @@ import Testing
         #expect(!devices[1].isReady)
     }
 
+    @Test func picksTheUSBPhoneNotANetworkTV() {
+        let out = """
+        List of devices attached
+        192.168.29.58:5555     device product:SW4_TG model:SWTV_20AE device:SW4H transport_id:1
+        RZ8N92PM26E            device usb:537919488X product:f41dd model:SM_F415F device:f41 transport_id:2
+
+        """
+        let devices = AdbParser.parseDevices(out)
+        #expect(devices.map(\.isUSB) == [false, true])
+        #expect(AdbParser.pick(devices, serial: nil)?.serial == "RZ8N92PM26E")
+        #expect(AdbParser.pick(devices, serial: "192.168.29.58:5555")?.model == "SWTV 20AE")
+        #expect(AdbParser.pick([devices[0]], serial: nil) == nil)
+    }
+
     @Test func parsesKeyCombos() {
         let k = KeyCombo("cmd+shift+a")
         #expect(k?.command == true && k?.shift == true && k?.option == false && k?.keyCode == 0)

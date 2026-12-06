@@ -107,7 +107,8 @@ A web page can't read the F41's proximity sensor. Instead ezpod watches the Mac:
     { "name": "Google Meet", "bundleId": "", "urlContains": "meet.google.com", "mute": "cmd+d", "camera": "cmd+e", "share": "", "leave": "" }
   ],
   "github": { "author": "ar-0911", "repos": [], "refreshSeconds": 120 },
-  "pod": { "launchChrome": true, "stayAwake": true, "brightnessActive": 160, "brightnessIdle": 10, "idleSeconds": 180 },
+  "pod": { "launchChrome": true, "stayAwake": true, "brightnessActive": 160, "brightnessIdle": 10, "idleSeconds": 180,
+           "serial": "" },                  // adb serial of the pod; empty = first phone on USB (network adb devices are ignored)
   "wifi": { "enabled": false, "token": "" },
   "browser": { "appName": "Dia", "bundleId": "company.thebrowser.dia" }
 }
