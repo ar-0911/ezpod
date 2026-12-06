@@ -1,0 +1,210 @@
+import Foundation
+import AppKit
+import ServiceManagement
+import EzpodCore
+
+/// Shared, reloadable config.
+final class ConfigHolder: @unchecked Sendable {
+    private let lock = NSLock()
+    private var cfg: Config
+    let url: URL
+    init(url: URL) {
+        self.url = url
+        let (c, err) = ConfigStore.load(from: url)
+        cfg = c
+        if let err { Log.error(err) }
+        for p in c.validate() { Log.error("config: \(p)") }
+    }
+    var value: Config { lock.withLock { cfg } }
+    func reload() {
+        let (c, err) = ConfigStore.load(from: url)
+        if let err { Log.error(err) }
+        lock.withLock { cfg = c }
+    }
+}
+
+struct Options {
+    var port: Int?
+    var webRoot: String?
+    var openBrowser = false
+    var configPath: String?
+
+    static func parse(_ args: [String]) -> Options {
+        var o = Options()
+        var it = args.dropFirst().makeIterator()
+        while let a = it.next() {
+            switch a {
+            case "--port": o.port = it.next().flatMap(Int.init)
+            case "--web": o.webRoot = it.next()
+            case "--config": o.configPath = it.next()
+            case "--open": o.openBrowser = true
+            default: break
+            }
+        }
+        return o
+    }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, @unchecked Sendable {
+    let options = Options.parse(CommandLine.arguments)
+    var config: ConfigHolder!
+    var hub: Hub!
+    var statusItem: NSStatusItem!
+    var statusLine = NSMenuItem(title: "Starting…", action: nil, keyEquivalent: "")
+    var deviceLine = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    var loginItem = NSMenuItem(title: "Launch at Login", action: #selector(toggleLogin), keyEquivalent: "")
+    var adb: AdbWatcher!
+    var display: DisplayModule!
+    var dev: DevModule!
+    var bonjour: NetService?
+    let keys = KeySender()
+
+    static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev" }
+    static var isBundled: Bool { Bundle.main.bundleIdentifier == "dev.ezpod.agent" }
+
+    var port: Int { options.port ?? config.value.port }
+
+    func applicationDidFinishLaunching(_ note: Notification) {
+        config = ConfigHolder(url: options.configPath.map { URL(fileURLWithPath: $0) } ?? ConfigStore.defaultURL)
+        hub = Hub(version: Self.version)
+        setUpMenu()
+
+        let audio = AudioModule(hub: hub)
+        let calendar = CalendarModule(hub: hub)
+        let browser = BrowserMediaModule(hub: hub, config: config, keys: keys)
+        adb = AdbWatcher(hub: hub, config: config)
+        display = DisplayModule(hub: hub)
+        dev = DevModule(hub: hub, config: config)
+
+        audio.start()
+        SpotifyModule(hub: hub, keys: keys).start()
+        ProcessesModule(hub: hub).start()
+        LauncherModule(hub: hub, config: config).start()
+        StatsModule(hub: hub).start()
+        display.start()
+        browser.start()
+        ShortcutsModule(hub: hub, config: config).start()
+        // TCC prompts need the usage strings in the app's Info.plist: only ask when running as ezpod.app.
+        calendar.start(requestAccess: Self.isBundled)
+        WeatherModule(hub: hub, config: config).start()
+        dev.start()
+        TimerModule(hub: hub).start()
+        OnAirModule(hub: hub, config: config, keys: keys, audio: audio, calendar: calendar, browser: browser).start()
+        adb.start()
+        PresenceModule(hub: hub, config: config, adb: adb).start()
+
+        hub.on("config.open") { [self] _ in await MainActor.run { openConfig() } }
+        hub.on("permissions.accessibility") { [self] _ in keys.promptForAccess() }
+        hub.publish("agent", ["version": Self.version, "accessibility": keys.isTrusted ? "granted" : "missing"])
+        every(10) { [self] in hub.publish("agent", ["version": Self.version, "accessibility": keys.isTrusted ? "granted" : "missing"]) }
+
+        hub.onClientsChanged = { [weak self] _ in DispatchQueue.main.async { self?.adb.publish(); self?.refreshMenu() } }
+        adb.onChange = { [weak self] _ in DispatchQueue.main.async { self?.refreshMenu() } }
+
+        let cfg = config.value
+        let server = PodServer(hub: hub, port: port, webRoot: webRoot(), lanEnabled: cfg.wifi.enabled, token: cfg.wifi.token)
+        Task.detached {
+            do { try await server.run() } catch {
+                Log.error("server stopped: \(error)")
+                await MainActor.run { self.statusLine.title = "Server error: port \(self.port) in use?" }
+            }
+        }
+        if cfg.wifi.enabled { publishBonjour() }
+        Log.info("ezpod \(Self.version) on http://127.0.0.1:\(port) (web root \(webRoot()))\(cfg.wifi.enabled ? " + LAN" : "")")
+        if options.openBrowser { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.openUI() } }
+    }
+
+    func applicationWillTerminate(_ note: Notification) {
+        display?.stop()
+        dev?.stopAll()
+        bonjour?.stop()
+    }
+
+    func webRoot() -> String {
+        if let w = options.webRoot { return (w as NSString).expandingTildeInPath }
+        if let r = Bundle.main.resourceURL?.appendingPathComponent("web"),
+           FileManager.default.fileExists(atPath: r.appendingPathComponent("index.html").path) { return r.path }
+        // Development: look for web/dist above the executable (agent/.build/...).
+        var dir = URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath().deletingLastPathComponent()
+        for _ in 0..<8 {
+            let cand = dir.appendingPathComponent("web/dist")
+            if FileManager.default.fileExists(atPath: cand.appendingPathComponent("index.html").path) { return cand.path }
+            dir = dir.deletingLastPathComponent()
+        }
+        return FileManager.default.currentDirectoryPath + "/web/dist"
+    }
+
+    func publishBonjour() {
+        let s = NetService(domain: "local.", type: "_ezpod._tcp.", name: Host.current().localizedName ?? "ezpod", port: Int32(port))
+        s.setTXTRecord(NetService.data(fromTXTRecord: ["path": Data("/".utf8)]))
+        s.publish()
+        bonjour = s
+    }
+
+    // MARK: menu
+
+    func setUpMenu() {
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        if let b = statusItem.button {
+            b.image = NSImage(systemSymbolName: "square.grid.3x2", accessibilityDescription: "ezpod")
+            b.image?.isTemplate = true
+        }
+        let menu = NSMenu()
+        menu.delegate = self
+        statusLine.isEnabled = false
+        deviceLine.isEnabled = false
+        menu.addItem(statusLine)
+        menu.addItem(deviceLine)
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "Open UI in Browser", action: #selector(openUI), keyEquivalent: "o").target = self
+        menu.addItem(withTitle: "Open Config…", action: #selector(openConfig), keyEquivalent: ",").target = self
+        menu.addItem(withTitle: "Reload Config", action: #selector(reloadConfig), keyEquivalent: "r").target = self
+        menu.addItem(withTitle: "Show Log", action: #selector(showLog), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Grant Accessibility…", action: #selector(askAccessibility), keyEquivalent: "").target = self
+        loginItem.target = self
+        menu.addItem(loginItem)
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "Quit ezpod", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        statusItem.menu = menu
+        refreshMenu()
+    }
+
+    func menuWillOpen(_ menu: NSMenu) { refreshMenu() }
+
+    func refreshMenu() {
+        guard let adb else { return }
+        let s = adb.state
+        let n = hub.clientCount
+        statusLine.title = n > 0 ? "Pod connected (\(n) client\(n == 1 ? "" : "s"))" : "No pod connected · port \(port)"
+        if !s.adb { deviceLine.title = "adb not found (brew install android-platform-tools)" }
+        else if let d = s.device {
+            deviceLine.title = s.deviceState == "device" ? "USB: \(d)" : "USB: \(d) — \(s.deviceState ?? "?") (accept the prompt on the phone)"
+        } else { deviceLine.title = "USB: no phone attached" }
+        statusItem.button?.appearsDisabled = n == 0
+        if Self.isBundled {
+            loginItem.isHidden = false
+            loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        } else {
+            loginItem.isHidden = true
+        }
+    }
+
+    @objc func openUI() { NSWorkspace.shared.open(URL(string: "http://localhost:\(port)/")!) }
+    @objc func openConfig() { NSWorkspace.shared.open(config.url) }
+    @objc func reloadConfig() {
+        config.reload()
+        Log.info("config reloaded")
+    }
+    @objc func showLog() { NSWorkspace.shared.open(Log.fileURL) }
+    @objc func askAccessibility() {
+        keys.promptForAccess()
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+    }
+    @objc func toggleLogin() {
+        do {
+            if SMAppService.mainApp.status == .enabled { try SMAppService.mainApp.unregister() }
+            else { try SMAppService.mainApp.register() }
+        } catch { Log.error("launch at login: \(error)") }
+        refreshMenu()
+    }
+}
