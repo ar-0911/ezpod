@@ -16,6 +16,9 @@ export const store = $state({
   lastTouch: Date.now(),
   ambient: false,
   meetingDismissed: false,
+  // Phone sensors, from the native ezpod app (null in a plain browser).
+  near: null as boolean | null,
+  lux: null as number | null,
   toasts: [] as { id: number; text: string; kind: 'error' | 'info' }[],
 })
 
@@ -26,6 +29,25 @@ const pending = new Map<string, Pending>()
 let demoHandler: ((name: string, args: Record<string, unknown>) => unknown) | null = null
 let backoff = 500
 let lastPong = Date.now()
+let lostTimer = 0
+
+/** The native Android wrapper's bridge, when the UI runs inside it. */
+export function native(): { agentLost(): void; log(m: string): void } | null {
+  return (window as any).EzpodNative ?? null
+}
+export const isNative = typeof window !== 'undefined' && 'EzpodNative' in window
+
+// Proximity and light readings from the native app. A hand near the phone counts as a touch.
+if (typeof window !== 'undefined') {
+  window.addEventListener('ezpod:sensor', (e) => {
+    const d = (e as CustomEvent).detail
+    if (d?.type === 'proximity') {
+      store.near = !!d.near
+      if (d.near) { store.lastTouch = Date.now(); store.ambient = false }
+    } else if (d?.type === 'light') store.lux = d.lux
+    native()?.log(`got ${JSON.stringify(d)}`)
+  })
+}
 
 export function toast(text: string, kind: 'error' | 'info' = 'error') {
   const id = ++seq
@@ -106,6 +128,7 @@ function connect() {
   ws = sock
   sock.onopen = () => {
     store.conn = 'open'
+    clearTimeout(lostTimer); lostTimer = 0
     backoff = 500
     lastPong = Date.now()
   }
@@ -113,6 +136,7 @@ function connect() {
   sock.onclose = () => {
     if (ws !== sock) return
     store.conn = 'closed'
+    if (!lostTimer) lostTimer = setTimeout(() => native()?.agentLost(), 10000)
     for (const [, p] of pending) { clearTimeout(p.timer); p.reject(new Error('Connection lost')) }
     pending.clear()
     setTimeout(connect, backoff)

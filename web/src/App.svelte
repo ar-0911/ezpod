@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { store, start } from './lib/store.svelte'
+  import { store, start, isNative } from './lib/store.svelte'
   import TopBar from './components/TopBar.svelte'
   import Toasts from './components/Toasts.svelte'
   import Home from './tabs/Home.svelte'
@@ -53,7 +53,7 @@
   // Go fullscreen on a tap when not installed as a PWA. Must run on pointerup: for touch input Chrome only
   // grants the user activation that requestFullscreen needs on pointerup/click, not pointerdown.
   function released() {
-    if (/Android/i.test(navigator.userAgent) && !document.fullscreenElement && !matchMedia('(display-mode: fullscreen)').matches) {
+    if (!isNative && /Android/i.test(navigator.userAgent) && !document.fullscreenElement && !matchMedia('(display-mode: fullscreen)').matches) {
       document.documentElement.requestFullscreen?.({ navigationUI: 'hide' } as FullscreenOptions).catch(() => {})
     }
   }

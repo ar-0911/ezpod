@@ -24,7 +24,7 @@
   })
 </script>
 
-<div class="ambient" role="button" tabindex="0" onpointerdown={onwake}>
+<div class="ambient" class:dark={store.lux != null && store.lux < 5} role="button" tabindex="0" onpointerdown={onwake}>
   <div class="inner" style="transform: translate({shift.x}px, {shift.y}px)">
     <div class="left">
       <div class="time">{clock(now)}</div>
@@ -55,6 +55,8 @@
 
 <style>
   .ambient { position: fixed; inset: 0; background: #000; z-index: 30; display: flex; flex-direction: column; justify-content: center; padding: 24px 44px; cursor: pointer; animation: fade 1.2s ease; }
+  /* A dark room: fade the ambient clock way down so it doesn't light the desk. */
+  .ambient.dark .inner { opacity: 0.45; }
   .inner { display: flex; align-items: center; justify-content: space-between; gap: 40px; transition: transform 4s ease-in-out; }
   .left { min-width: 0; }
   .time { font-size: 148px; font-weight: 100; letter-spacing: -0.04em; line-height: 0.95; color: #e5e5ea; }
