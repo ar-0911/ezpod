@@ -236,8 +236,21 @@ public enum ConfigStore {
         }
     }
 
+    /// Decodes a config where any key may be missing, at any depth: the file is merged over the defaults
+    /// first (objects merge key by key; arrays and values replace), so `"pod": { "serial": "x" }` keeps
+    /// the other pod settings.
     public static func decode(_ data: Data) throws -> Config {
-        try JSONDecoder().decode(Config.self, from: data)
+        let user = try JSONSerialization.jsonObject(with: data)
+        let defaults = try JSONSerialization.jsonObject(with: encode(Config.default))
+        let merged = try JSONSerialization.data(withJSONObject: merge(defaults, user))
+        return try JSONDecoder().decode(Config.self, from: merged)
+    }
+
+    static func merge(_ base: Any, _ over: Any) -> Any {
+        guard let b = base as? [String: Any], let o = over as? [String: Any] else { return over }
+        var out = b
+        for (k, v) in o { out[k] = b[k].map { merge($0, v) } ?? v }
+        return out
     }
 
     public static func encode(_ config: Config) throws -> Data {

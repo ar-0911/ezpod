@@ -28,6 +28,7 @@ struct Options {
     var port: Int?
     var webRoot: String?
     var openBrowser = false
+    var pair = false
     var configPath: String?
 
     static func parse(_ args: [String]) -> Options {
@@ -39,6 +40,7 @@ struct Options {
             case "--web": o.webRoot = it.next()
             case "--config": o.configPath = it.next()
             case "--open": o.openBrowser = true
+            case "--pair": o.pair = true
             default: break
             }
         }
@@ -58,6 +60,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, @unche
     var display: DisplayModule!
     var dev: DevModule!
     var bonjour: NetService?
+    lazy var pairWindow = PairWindow()
     let keys = KeySender()
 
     static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev" }
@@ -76,6 +79,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, @unche
         let calendar = CalendarModule(hub: hub)
         let browser = BrowserMediaModule(hub: hub, config: config, keys: keys)
         adb = AdbWatcher(hub: hub, config: config)
+        let holder = config!, livePort = port
+        adb.pairing = { Self.makePairing(holder, port: livePort) }
         display = DisplayModule(hub: hub)
         dev = DevModule(hub: hub, config: config)
 
@@ -115,6 +120,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, @unche
         }
         if cfg.wifi.enabled && Self.mayPrompt { publishBonjour() }
         Log.info("ezpod \(Self.version) on http://127.0.0.1:\(port) (web root \(webRoot()))\(cfg.wifi.enabled ? " + LAN" : "")")
+        if options.pair { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.pairPhone() } }
         if options.openBrowser { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.openUI() } }
     }
 
@@ -158,6 +164,51 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, @unche
         return "http://\(host).local:\(port)/?token=\(cfg.wifi.token)"
     }
 
+    /// Pairing details for the pod app, when Wi-Fi is on and the Mac has a LAN address.
+    var pairing: Pairing? { Self.makePairing(config, port: port) }
+
+    nonisolated static func makePairing(_ config: ConfigHolder, port: Int) -> Pairing? {
+        let cfg = config.value
+        guard cfg.wifi.enabled, !cfg.wifi.token.isEmpty, let ip = Pairing.lanAddress(ipv4Addresses()) else { return nil }
+        return Pairing(host: ip, port: port, token: cfg.wifi.token, name: Host.current().localizedName ?? "Mac")
+    }
+
+    @objc func pairPhone() {
+        if !config.value.wifi.enabled {
+            let a = NSAlert()
+            a.messageText = "Turn on Wi-Fi for the pod?"
+            a.informativeText = "ezpod will also listen on your local network (with a pairing token) and restart. The pod keeps using USB whenever it's plugged in."
+            a.addButton(withTitle: "Turn On and Restart")
+            a.addButton(withTitle: "Cancel")
+            NSApp.activate(ignoringOtherApps: true)
+            guard a.runModal() == .alertFirstButtonReturn else { return }
+            var cfg = config.value
+            cfg.wifi.enabled = true
+            try? ConfigStore.save(cfg, to: config.url)
+            config.reload()
+            ensureWiFiToken()
+            relaunch(thenPair: true)
+            return
+        }
+        guard let p = pairing else {
+            let a = NSAlert()
+            a.messageText = "The Mac isn't on a network"
+            a.informativeText = "Connect to Wi-Fi or Ethernet, then try again."
+            a.runModal()
+            return
+        }
+        pairWindow.show(p)
+    }
+
+    /// Restarts the app (Wi-Fi changes need it), optionally reopening the pairing window.
+    func relaunch(thenPair: Bool) {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/sh")
+        p.arguments = ["-c", "sleep 1; open -n \"$0\" --args \(thenPair ? "--pair" : "")", Bundle.main.bundlePath]
+        try? p.run()
+        NSApp.terminate(nil)
+    }
+
     @objc func copyLanURL() {
         guard let url = lanURL else { return }
         NSPasteboard.general.clearContents()
@@ -187,6 +238,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, @unche
         menu.addItem(deviceLine)
         menu.addItem(.separator())
         menu.addItem(withTitle: "Open UI in Browser", action: #selector(openUI), keyEquivalent: "o").target = self
+        menu.addItem(withTitle: "Pair Phone over Wi-Fi…", action: #selector(pairPhone), keyEquivalent: "").target = self
         let lan = NSMenuItem(title: "Copy Wi-Fi Pod URL", action: #selector(copyLanURL), keyEquivalent: "")
         lan.target = self
         lan.isHidden = !config.value.wifi.enabled

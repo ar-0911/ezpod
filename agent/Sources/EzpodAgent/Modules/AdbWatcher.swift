@@ -16,6 +16,8 @@ final class AdbWatcher: @unchecked Sendable {
     private var current: AdbDevice?
     private var checks = 0
     var onChange: (@Sendable (State) -> Void)?
+    /// Wi-Fi pairing details handed to the pod app over USB, so it can fall back to Wi-Fi later.
+    var pairing: (@Sendable () -> Pairing?)?
 
     init(hub: Hub, config: ConfigHolder) { self.hub = hub; self.config = config }
 
@@ -79,7 +81,10 @@ final class AdbWatcher: @unchecked Sendable {
         // Prefer the native pod app (android/) when it is installed; otherwise open the UI in Chrome.
         let native = await Shell.run(adb, ["-s", dev.serial, "shell", "pm", "path", "dev.ezpod.pod"], timeout: 5)
         if native.ok && native.out.contains("package:") {
-            _ = await Shell.run(adb, ["-s", dev.serial, "shell", "am", "start", "-n", "dev.ezpod.pod/.MainActivity"], timeout: 10)
+            var args = ["-s", dev.serial, "shell", "am", "start", "-n", "dev.ezpod.pod/.MainActivity"]
+            // `adb shell` runs through the phone's shell: single-quote the link (and escape quotes inside it).
+            if let p = pairing?() { args += ["--es", "pair", "'" + p.url.replacingOccurrences(of: "'", with: "%27") + "'"] }
+            _ = await Shell.run(adb, args, timeout: 10)
         } else {
             _ = await Shell.run(adb, ["-s", dev.serial, "shell", "am", "start", "-a", "android.intent.action.VIEW",
                                       "-d", "http://localhost:\(port)/", "com.android.chrome"], timeout: 10)

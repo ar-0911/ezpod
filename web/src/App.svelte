@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { store, start, isNative } from './lib/store.svelte'
+  import { store, start, isNative, native } from './lib/store.svelte'
   import TopBar from './components/TopBar.svelte'
   import Toasts from './components/Toasts.svelte'
   import Home from './tabs/Home.svelte'
@@ -31,6 +31,9 @@
     if (!store.ambient && p && !p.active && podIdle && !t.onair?.active) store.ambient = true
     if (store.ambient && (p?.active || t.onair?.active)) wake()
   })
+
+  // In the pod app the screen dims itself while ambient (works over Wi-Fi, where adb brightness can't).
+  $effect(() => { native()?.setDim?.(store.ambient) })
 
   function wake() {
     store.ambient = false

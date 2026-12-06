@@ -32,7 +32,7 @@ let lastPong = Date.now()
 let lostTimer = 0
 
 /** The native Android wrapper's bridge, when the UI runs inside it. */
-export function native(): { agentLost(): void; log(m: string): void } | null {
+export function native(): { agentLost(): void; log(m: string): void; setDim?(dim: boolean): void } | null {
   return (window as any).EzpodNative ?? null
 }
 export const isNative = typeof window !== 'undefined' && 'EzpodNative' in window
