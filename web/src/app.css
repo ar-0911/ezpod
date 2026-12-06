@@ -1,0 +1,77 @@
+@import '@fontsource-variable/inter/wght.css';
+
+:root {
+  --bg: #000;
+  --card: #1c1c1e;
+  --card-2: #2c2c2e;
+  --card-3: #3a3a3c;
+  --border: rgba(255, 255, 255, 0.07);
+  --text: #f5f5f7;
+  --text-2: #aeaeb2;
+  --text-3: #8e8e93;
+  --accent: #0a84ff;
+  --green: #30d158;
+  --orange: #ff9f0a;
+  --red: #ff453a;
+  --purple: #5e5ce6;
+  --radius: 22px;
+  --gap: 10px;
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  margin: 0; height: 100%; background: var(--bg); color: var(--text); overflow: hidden;
+  font-family: 'Inter Variable', -apple-system, system-ui, sans-serif;
+  font-feature-settings: 'tnum' 1, 'cv11' 1;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  user-select: none; -webkit-user-select: none; touch-action: manipulation;
+  overscroll-behavior: none;
+}
+
+button {
+  font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer;
+  touch-action: manipulation;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px;
+  min-width: 0; min-height: 0;
+  position: relative;
+  overflow: hidden;
+}
+
+.card-title {
+  font-size: 13px; font-weight: 600; color: var(--text-2); letter-spacing: 0.01em;
+  display: flex; align-items: center; gap: 6px; margin: 0 0 8px;
+}
+
+/* Press feedback: a quick scale-down that springs back. */
+.tap { transition: transform 0.35s var(--spring), background-color 0.2s, opacity 0.2s; will-change: transform; }
+.tap:active, .tap.pressed { transform: scale(0.94); transition-duration: 0.08s; }
+.tap:disabled, .tap.disabled { opacity: 0.35; pointer-events: none; }
+
+.muted { color: var(--text-3); }
+.dim { color: var(--text-2); }
+.ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
+.pill {
+  display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px;
+  border-radius: 12px; font-size: 12px; font-weight: 600; background: var(--card-2); color: var(--text-2);
+}
+
+.icon-btn {
+  width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; color: var(--text);
+}
+.icon-btn.on { color: var(--accent); }
+
+.scroll { overflow-y: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.scroll::-webkit-scrollbar { display: none; }
+
+.empty { color: var(--text-3); font-size: 13px; display: grid; place-items: center; height: 100%; text-align: center; padding: 8px; line-height: 1.4; }
