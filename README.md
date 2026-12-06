@@ -18,10 +18,10 @@ ezpod turns a spare Android phone (built for a **Samsung Galaxy F41**, Android 1
 
 | Tab | What it does |
 | --- | --- |
-| **Home** | Spotify now playing (art, progress, shuffle, prev, play/pause, next, like) · 8 launchers · clock, weather, next calendar event with countdown · top 3 CPU users with quit · volume and brightness sliders, mic and Focus toggles |
-| **Media** | Big Spotify player with scrubber and Liked/Shuffle/Repeat chips · recently played · audio output switch (MacBook Air ↔ WH-1000XM5) · YouTube in Dia (title, state, time, −10 s, play/pause, +10 s, fullscreen) |
-| **Processes** | Your apps and background processes with CPU and memory, All/Apps/Background filter, sort menu. Tap **Quit** to close; hold it to arm **Force quit** (the row turns red with Cancel / Force quit) |
-| **System** | CPU, memory, battery, network with sparklines · Focus modes · Night Shift, lock screen, display off, keep awake · 4 Shortcuts |
+| **Home** | Four cards: Spotify now playing (art, progress, prev, play/pause, next) · clock with weather and the next calendar event · 8 launchers · volume and brightness sliders with mic and Focus toggles |
+| **Media** | Big Spotify player with scrubber, shuffle, repeat and like · audio output switch (MacBook Air ↔ WH-1000XM5) · YouTube in Dia (title, state, time, −10 s, play/pause, +10 s, fullscreen) |
+| **Processes** | Your apps and background processes with CPU and memory, All/Apps/Background filter, sort menu. Each row has a quiet ×: tap it once to turn it into a red **Quit**, tap again to quit. Hold it to arm **Force quit** (the row turns red with Cancel / Force quit) |
+| **System** | CPU, memory, battery, network with sparklines · one row each for Focus, Display (Night Shift, keep awake, lock) and Shortcuts, with **More** for the rest (display off, other Focus modes, every Shortcut on the Mac) |
 | **Dev** | Your GitHub PRs with check status · start/stop local services and Docker containers · Focus / Timer / Stopwatch with a progress ring |
 
 Plus two overlays:
@@ -71,15 +71,32 @@ The pod shows "Shortcut missing" under a mode until its Shortcut exists. ezpod t
 1. **Developer options**: Settings → About phone → Software information → tap **Build number** 7 times, enter your PIN.
 2. **USB debugging**: Settings → Developer options → turn on **USB debugging**. While there, optionally turn on **Stay awake** (ezpod also runs `svc power stayon usb`).
 3. Make sure ezpod is running on the Mac, then plug the phone in with a data cable. Accept **Allow USB debugging?** on the phone and tick **Always allow from this computer**.
-4. Within ~3 s ezpod sees the phone, runs `adb reverse tcp:8765 tcp:8765`, keeps the screen on while on USB power, and opens Chrome at `http://localhost:8765`. The menu shows *USB: SM F415F*.
-5. In Chrome: ⋮ → **Install app** (or *Add to Home screen*). Open ezpod from the home screen: it runs fullscreen and landscape. Because it is served from `localhost`, Chrome treats it as a secure context, so the Screen Wake Lock works.
-6. Optional on the phone: Settings → Display → Screen timeout → 10 minutes (belt and braces), and turn off auto-brightness if you want ezpod's adb brightness levels to stick.
+4. Install the pod app (once, and after changes to `android/`):
 
-If the page says *Connecting to the Mac…*, check `adb devices` shows the phone as `device` (not `unauthorized`), and use the ezpod menu → the phone line, or unplug/replug. The pod reconnects by itself; the top-bar pill shows USB / Wi-Fi / Offline.
+   ```sh
+   cd android && ./gradlew assembleDebug   # JDK 17+, Android SDK with platform 35
+   adb install -r app/build/outputs/apk/debug/app-debug.apk
+   ```
+
+5. Within ~3 s ezpod sees the phone, runs `adb reverse tcp:8765 tcp:8765`, keeps the screen on while on USB power, and opens the pod app (Chrome at `http://localhost:8765` if the app isn't installed). The menu shows *USB: SM F415F*.
+
+If the pod shows *Waiting for Mac*, check `adb devices` shows the phone as `device` (not `unauthorized`), and use the ezpod menu → the phone line, or unplug/replug. The pod reconnects by itself and reloads when the agent comes back; the dot in the top bar is green when connected.
+
+### The pod app (android/)
+
+A small Kotlin app, no dependencies: one fullscreen, landscape-locked WebView of `http://localhost:8765` with the system bars hidden and the screen kept on. While the agent is unreachable it shows **Waiting for Mac** and retries every few seconds. It starts after boot, and registers as a Home app so it can be the phone's launcher. It also feeds the phone's proximity and light sensors to the page as `ezpod:sensor` events.
+
+**Keep it on screen** (pick one):
+
+* **Pin it** (simplest): Settings → Biometrics and security → Other security settings → **Pin windows** → on. Open ezpod, tap Recents (|||), tap the ezpod icon above its card → **Pin this app**. To unpin, hold Back and Recents together.
+* **Make it the Home app**: press Home, choose **ezpod** → **Always**. Home and boot then always land on ezpod. Undo in Settings → Apps → Choose default apps → Home app.
+* **Kiosk (lock task)**: only on a phone with no accounts signed in. Run `adb shell dpm set-device-owner dev.ezpod.pod/.AdminReceiver` and ezpod locks itself in on launch. Undo with `adb shell dpm remove-active-admin dev.ezpod.pod/.AdminReceiver` (debug build).
+
+For starting after a reboot when ezpod isn't the Home app, allow it to draw over other apps once: `adb shell appops set dev.ezpod.pod SYSTEM_ALERT_WINDOW allow`.
 
 ### Wake on approach
 
-A web page can't read the F41's proximity sensor. Instead ezpod watches the Mac: any keyboard or mouse input wakes the pod and sets the phone's brightness to `pod.brightnessActive` over adb; after `pod.idleSeconds` without input on the Mac **and** no touch on the pod, it goes ambient and dims to `pod.brightnessIdle`. True wake-on-approach needs a small native Android wrapper (a WebView app that reads `Sensor.TYPE_PROXIMITY`) — a possible follow-up.
+ezpod watches the Mac: any keyboard or mouse input wakes the pod and sets the phone's brightness to `pod.brightnessActive` over adb. After `pod.idleSeconds` without input on the Mac **and** no touch on the pod, it goes ambient and dims to `pod.brightnessIdle`. In the pod app, a hand near the phone (proximity sensor) also wakes it, and in a dark room (under 5 lux) the ambient clock fades further down.
 
 ## Configuration
 

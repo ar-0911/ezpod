@@ -4,6 +4,7 @@
   import Sparkline from '../components/Sparkline.svelte'
   import TogglePill from '../components/TogglePill.svelte'
   import Icon from '../components/Icon.svelte'
+  import Sheet from '../components/Sheet.svelte'
 
   const s = $derived(store.topics.stats)
   const bat = $derived(store.topics.battery)
@@ -19,6 +20,12 @@
     act('focus.set', { mode: next }).catch(() => {})
   }
   let flash = $state<string | null>(null)
+  let more = $state<'focus' | 'display' | 'shortcuts' | null>(null)
+  // The rows show the most-used three; "More" opens the rest.
+  const modes = $derived(f?.modes ?? [])
+  const pinned = $derived((sc?.pinned ?? []).map((p, i) => ({ ...p, i })).filter((p) => p.shortcut))
+  const toggleNight = () => { patch('display', { nightShift: !d?.nightShift }); act('display.nightShift', { on: !d?.nightShift }) }
+  const toggleAwake = () => { patch('display', { keepAwake: !d?.keepAwake }); act('display.keepAwake', { on: !d?.keepAwake }) }
   async function run(name: string, key: string) {
     flash = key
     await act('shortcut.run', { name }).catch(() => {})
@@ -66,45 +73,69 @@
     </section>
   </div>
 
-  <div class="groups">
-    <section class="card group">
-      <div class="card-title">Focus</div>
-      <div class="grid">
-        {#each f?.modes ?? [] as m (m.label)}
-          <TogglePill stack icon={focusIcon[m.label] ?? m.icon ?? 'moon'} label={m.label} on={f?.current === m.label} color="var(--purple)"
-            sub={m.available ? '' : 'Shortcut missing'} onclick={() => setFocus(m.label)} />
-        {/each}
-      </div>
-    </section>
-    <section class="card group">
-      <div class="card-title">Display</div>
-      <div class="grid">
-        <TogglePill stack icon="sun" label="Night Shift" on={!!d?.nightShift} color="var(--orange)" disabled={d?.nightShift == null}
-          onclick={() => { patch('display', { nightShift: !d?.nightShift }); act('display.nightShift', { on: !d?.nightShift }) }} />
-        <TogglePill stack icon="lock" label="Lock screen" sub={flash === 'confirm-lock' ? 'Tap again' : ''} on={flash === 'confirm-lock'}
-          onclick={() => confirmThen('lock', () => act('display.lock'))} />
-        <TogglePill stack icon="monitorOff" label="Display off" sub={flash === 'confirm-sleep' ? 'Tap again' : ''} on={flash === 'confirm-sleep'}
-          onclick={() => confirmThen('sleep', () => act('display.sleep'))} />
-        <TogglePill stack icon="coffee" label="Keep awake" on={!!d?.keepAwake} color="var(--green)"
-          onclick={() => { patch('display', { keepAwake: !d?.keepAwake }); act('display.keepAwake', { on: !d?.keepAwake }) }} />
-      </div>
-    </section>
-    <section class="card group">
-      <div class="card-title">Shortcuts</div>
-      <div class="grid">
-        {#each sc?.pinned ?? [] as p, i (i)}
-          <TogglePill stack icon={p.icon ?? 'bolt'} label={p.shortcut ? p.label : `Slot ${i + 1}`} color="var(--orange)" on={flash === `sc${i}`}
-            disabled={!p.shortcut} sub={!p.shortcut ? 'Set in config' : p.available ? '' : 'Not found'} onclick={() => run(p.shortcut, `sc${i}`)} />
-        {/each}
-      </div>
-    </section>
-  </div>
+  <section class="card groups">
+    <div class="row">
+      <span class="rl">Focus</span>
+      {#each modes.slice(0, 3) as m (m.label)}
+        <TogglePill icon={focusIcon[m.label] ?? m.icon ?? 'moon'} label={m.label} on={f?.current === m.label} onclick={() => setFocus(m.label)} />
+      {/each}
+      <button class="more tap" onclick={() => (more = 'focus')} disabled={modes.length <= 3}>More</button>
+    </div>
+    <div class="row">
+      <span class="rl">Display</span>
+      <TogglePill icon="sun" label="Night Shift" on={!!d?.nightShift} disabled={d?.nightShift == null} onclick={toggleNight} />
+      <TogglePill icon="coffee" label="Keep awake" on={!!d?.keepAwake} onclick={toggleAwake} />
+      <TogglePill icon="lock" label={flash === 'confirm-lock' ? 'Tap to lock' : 'Lock'} on={flash === 'confirm-lock'}
+        onclick={() => confirmThen('lock', () => act('display.lock'))} />
+      <button class="more tap" onclick={() => (more = 'display')}>More</button>
+    </div>
+    <div class="row">
+      <span class="rl">Shortcuts</span>
+      {#each pinned.slice(0, 3) as p (p.i)}
+        <TogglePill icon={p.icon ?? 'bolt'} label={p.label} on={flash === `sc${p.i}`} onclick={() => run(p.shortcut, `sc${p.i}`)} />
+      {:else}
+        <span class="none">Pin Shortcuts under <b>shortcuts.pinned</b> in config.json</span>
+      {/each}
+      {#each Array(Math.max(0, pinned.length ? 3 - pinned.length : 0)) as _}<span></span>{/each}
+      <button class="more tap" onclick={() => (more = 'shortcuts')}>More</button>
+    </div>
+  </section>
 </div>
 
+{#if more === 'focus'}
+  <Sheet title="Focus" onclose={() => (more = null)}>
+    <div class="sheet-grid">
+      {#each modes.slice(3) as m (m.label)}
+        <TogglePill icon={focusIcon[m.label] ?? m.icon ?? 'moon'} label={m.label} on={f?.current === m.label} onclick={() => setFocus(m.label)} />
+      {/each}
+    </div>
+  </Sheet>
+{:else if more === 'display'}
+  <Sheet title="Display" onclose={() => (more = null)}>
+    <div class="sheet-grid">
+      <TogglePill icon="monitorOff" label={flash === 'confirm-sleep' ? 'Tap to turn off' : 'Display off'} on={flash === 'confirm-sleep'}
+        onclick={() => confirmThen('sleep', () => { more = null; act('display.sleep') })} />
+    </div>
+  </Sheet>
+{:else if more === 'shortcuts'}
+  <Sheet title="Shortcuts" onclose={() => (more = null)}>
+    <div class="sheet-grid">
+      {#each pinned.slice(3) as p (p.i)}
+        <TogglePill icon={p.icon ?? 'bolt'} label={p.label} on={flash === `sc${p.i}`} onclick={() => run(p.shortcut, `sc${p.i}`)} />
+      {/each}
+      {#each (sc?.all ?? []).filter((n) => !pinned.some((p) => p.shortcut === n)) as name (name)}
+        <TogglePill icon="bolt" label={name} on={flash === `all-${name}`} onclick={() => run(name, `all-${name}`)} />
+      {:else}
+        {#if pinned.length <= 3}<div class="none">No other Shortcuts on the Mac.</div>{/if}
+      {/each}
+    </div>
+  </Sheet>
+{/if}
+
 <style>
-  .system { display: grid; grid-template-rows: 136px 1fr; gap: var(--gap); height: 100%; }
+  .system { display: grid; grid-template-rows: 124px 1fr; gap: var(--gap); height: 100%; }
   .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--gap); }
-  .stat { display: flex; flex-direction: column; padding: 12px 14px 10px; }
+  .stat { display: flex; flex-direction: column; padding: 16px 18px 12px; }
   .stat .card-title { margin-bottom: 2px; }
   .big { font-size: 34px; font-weight: 300; letter-spacing: -0.02em; line-height: 1.05; }
   .big small { font-size: 16px; color: var(--text-2); font-weight: 400; }
@@ -117,7 +148,11 @@
   .net .up { color: var(--orange); }
   .spark2 { position: relative; }
   .overlay { position: absolute; inset: 0; }
-  .groups { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--gap); min-height: 0; }
-  .group { display: flex; flex-direction: column; padding: 12px; }
-  .grid { flex: 1; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 7px; }
+  .groups { display: grid; grid-template-rows: repeat(3, 1fr); gap: 10px; padding: 14px 18px; min-height: 0; }
+  .row { display: grid; grid-template-columns: 84px repeat(3, 1fr) 64px; gap: 10px; align-items: stretch; min-height: 0; }
+  .rl { align-self: center; font-size: 13px; font-weight: 600; color: var(--text-3); }
+  .none { grid-column: 2 / 5; align-self: center; font-size: 13px; color: var(--text-3); }
+  .more { border-radius: 14px; font-size: 13px; font-weight: 600; color: var(--accent); }
+  .more:disabled { color: var(--text-3); opacity: 0.4; }
+  .sheet-grid { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 48px; gap: 8px; }
 </style>

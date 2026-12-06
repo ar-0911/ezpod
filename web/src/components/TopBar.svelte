@@ -1,8 +1,6 @@
 <script lang="ts">
   import { store } from '../lib/store.svelte'
   import type { Tab } from '../lib/store.svelte'
-  import { clock } from '../lib/format'
-  import Icon from './Icon.svelte'
 
   const tabs: { value: Tab; label: string }[] = [
     { value: 'home', label: 'Home' }, { value: 'media', label: 'Media' }, { value: 'processes', label: 'Processes' },
@@ -34,22 +32,8 @@
     {#if t.onair?.active}
       <button class="onair tap" onclick={() => (store.meetingDismissed = false)}><span class="dot"></span>ON AIR</button>
     {/if}
-    <span class="pill {link.cls}" title={t.link?.device ?? ''}>
-      {#if link.cls === 'bad'}<span class="spin"></span>{:else}<Icon name={link.icon} size={13} stroke={2.2} />{/if}
-      {link.label}
-    </span>
-    {#if t.battery?.present}
-      <span class="batt" class:low={t.battery.percent <= 20 && !t.battery.pluggedIn}>
-        <svg width="24" height="12" viewBox="0 0 24 12" aria-hidden="true">
-          <rect x="0.5" y="0.5" width="20" height="11" rx="3" fill="none" stroke="currentColor" stroke-opacity="0.5" />
-          <rect x="2" y="2" width={Math.max(1.5, 17 * t.battery.percent / 100)} height="8" rx="1.6" fill="currentColor" />
-          <path d="M22 4v4" stroke="currentColor" stroke-opacity="0.5" stroke-width="1.5" stroke-linecap="round" />
-        </svg>
-        {t.battery.percent}%
-        {#if t.battery.charging}<Icon name="bolt" size={11} stroke={2.4} />{/if}
-      </span>
-    {/if}
-    <span class="time">{clock(new Date(store.now))}</span>
+    {#if link.cls === 'bad'}<span class="state">{link.label}</span>{/if}
+    <span class="conn {link.cls}" title={`${link.label}${t.link?.device ? ' · ' + t.link.device : ''}`}></span>
   </div>
 </header>
 
@@ -66,18 +50,15 @@
   }
   nav button { position: relative; font-size: 13px; font-weight: 600; color: var(--text-3); transition: color 0.2s; }
   nav button.on { color: var(--text); }
-  .right { display: flex; align-items: center; gap: 12px; font-size: 13px; font-weight: 600; color: var(--text-2); }
-  .pill.ok { color: var(--green); background: rgba(48, 209, 88, 0.12); }
-  .pill.bad { color: var(--orange); background: rgba(255, 159, 10, 0.14); }
+  .right { display: flex; align-items: center; gap: 10px; padding-right: 6px; }
+  .conn { width: 9px; height: 9px; border-radius: 50%; }
+  .conn.ok { background: var(--green); box-shadow: 0 0 0 4px rgba(48, 209, 88, 0.14); }
+  .conn.bad { background: var(--orange); animation: pulse 1.2s infinite; }
+  .state { font-size: 12px; font-weight: 600; color: var(--orange); }
   .onair {
     display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 12px;
     background: var(--red); color: #fff; font-size: 11px; font-weight: 800; letter-spacing: 0.08em;
   }
   .onair .dot { width: 7px; height: 7px; border-radius: 50%; background: #fff; animation: pulse 1.4s infinite; }
-  .batt { display: inline-flex; align-items: center; gap: 5px; color: var(--text); }
-  .batt.low { color: var(--red); }
-  .time { color: var(--text); min-width: 40px; text-align: right; }
-  .spin { width: 10px; height: 10px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: rot 0.8s linear infinite; }
   @keyframes pulse { 50% { opacity: 0.3; } }
-  @keyframes rot { to { transform: rotate(360deg); } }
 </style>

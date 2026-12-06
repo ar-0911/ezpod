@@ -21,18 +21,18 @@
 </script>
 
 <section class="card quick">
-  <FillSlider height={40} icon={a?.muted || (a?.volume ?? 0) === 0 ? 'volumeX' : 'volume'} label="Volume" value={a?.muted ? 0 : (a?.volume ?? 0)}
+  <FillSlider height={56} icon={a?.muted || (a?.volume ?? 0) === 0 ? 'volumeX' : 'volume'} label="Volume" value={a?.muted ? 0 : (a?.volume ?? 0)}
     disabled={!a} onchange={(v) => { patch('audio', { volume: v, muted: false }); act('audio.setVolume', { value: v }).catch(() => {}) }} />
-  <FillSlider height={40} icon="sun" label="Brightness" value={d?.brightness ?? 0} disabled={d?.brightness == null}
+  <FillSlider height={56} icon="sun" label="Brightness" value={d?.brightness ?? 0} disabled={d?.brightness == null}
     onchange={(v) => { patch('display', { brightness: v }); act('display.setBrightness', { value: v }).catch(() => {}) }} />
   <div class="toggles">
-    <TogglePill icon={a?.mic.muted ? 'micOff' : 'mic'} label="Mic" sub={a?.mic.muted ? 'Muted' : 'On'} on={a?.mic.muted} color="var(--orange)"
+    <TogglePill stack icon={a?.mic.muted ? 'micOff' : 'mic'} label={a?.mic.muted ? 'Muted' : 'Mic'} on={a?.mic.muted}
       disabled={!a?.mic.available} onclick={toggleMic} />
-    <TogglePill icon="moon" label="Focus" sub={f?.current ?? 'Off'} on={!!f?.current} color="var(--purple)" onclick={toggleFocus} />
+    <TogglePill stack icon="moon" label={f?.current ?? 'Focus'} on={!!f?.current} onclick={toggleFocus} />
   </div>
 </section>
 
 <style>
-  .quick { display: flex; flex-direction: column; gap: 7px; padding: 12px; }
-  .toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; flex: 1; }
+  .quick { display: flex; flex-direction: column; gap: 10px; }
+  .toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; flex: 1; }
 </style>

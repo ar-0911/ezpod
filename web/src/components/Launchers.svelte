@@ -63,11 +63,11 @@
 {/if}
 
 <style>
-  .launchers { padding: 10px 10px; }
+  .launchers { padding: 12px; }
   .grid { display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(2, 1fr); gap: 4px; height: 100%; }
   .tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border-radius: 16px; min-width: 0; padding: 2px; }
   .tile.flash { background: var(--card-2); }
-  .label { font-size: 11px; font-weight: 500; color: var(--text-2); max-width: 100%; }
+  .label { font-size: 11px; font-weight: 500; color: var(--text-3); max-width: 100%; }
   .add { width: 44px; height: 44px; border-radius: 11px; border: 1.5px dashed #48484a; display: grid; place-items: center; color: var(--text-3); }
   .list { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
   .row { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; border-radius: 12px; background: var(--card-2); font-size: 14px; color: var(--text); text-align: left; min-width: 0; }

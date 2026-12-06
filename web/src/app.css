@@ -15,7 +15,7 @@
   --red: #ff453a;
   --purple: #5e5ce6;
   --radius: 22px;
-  --gap: 10px;
+  --gap: 14px;
   --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   color-scheme: dark;
 }
@@ -41,7 +41,7 @@ button {
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 14px;
+  padding: 18px;
   min-width: 0; min-height: 0;
   position: relative;
   overflow: hidden;

@@ -82,10 +82,10 @@
 <Toasts />
 
 <style>
-  .app { height: 100vh; height: 100dvh; display: flex; flex-direction: column; gap: 8px; padding: 8px 10px 10px; position: relative; }
+  .app { height: 100vh; height: 100dvh; display: flex; flex-direction: column; gap: 14px; padding: 14px 20px 20px; position: relative; }
   main { flex: 1; min-height: 0; animation: tab 0.3s ease; }
   .offline {
-    position: absolute; inset: 48px 10px 10px; border-radius: var(--radius); background: rgba(0,0,0,0.82); backdrop-filter: blur(6px);
+    position: absolute; inset: 60px 20px 20px; border-radius: var(--radius); background: rgba(0,0,0,0.82); backdrop-filter: blur(6px);
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; font-size: 16px; font-weight: 600; z-index: 20;
   }
   .offline .sub { font-size: 13px; color: var(--text-3); font-weight: 400; }

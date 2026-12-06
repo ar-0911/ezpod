@@ -11,6 +11,15 @@
   let sort = $state<'cpu' | 'mem' | 'name'>('cpu')
   let sortOpen = $state(false)
   let armed = $state<number | null>(null)
+  // Quit shows as a quiet icon; the first tap turns it into a red Quit, the second quits. Hold to force quit.
+  let ready = $state<number | null>(null)
+  let readyTimer = 0
+  function tapQuit(r: Proc) {
+    if (ready === r.pid) { ready = null; quit(r, false); return }
+    ready = r.pid
+    clearTimeout(readyTimer)
+    readyTimer = window.setTimeout(() => (ready = null), 3000)
+  }
   let busy = $state<number | null>(null)
 
   const p = $derived(store.topics.processes)
@@ -38,7 +47,7 @@
       <Segmented options={[{ value: 'all', label: 'All' }, { value: 'apps', label: 'Apps' }, { value: 'background', label: 'Background' }]}
         value={filter} onchange={(v) => (filter = v)} />
     </div>
-    <span class="hint">Tap Quit to close, hold to force quit</span>
+    <span class="hint"></span>
     <div class="sort">
       <button class="sortbtn tap" onclick={() => (sortOpen = !sortOpen)}><Icon name="sort" size={15} /> {sortLabel[sort]} <Icon name="chevronDown" size={14} /></button>
       {#if sortOpen}
@@ -69,8 +78,10 @@
           {:else}
             <span class="r num" class:hot={r.cpu >= 50}>{r.cpu.toFixed(1)}%</span>
             <span class="r num">{bytes(r.mem)}</span>
-            <button class="quit" disabled={r.kind === 'System'}
-              use:hold={{ ms: 600, onhold: () => (armed = r.pid), ontap: () => quit(r, false) }}>Quit</button>
+            <button class="quit" class:ready={ready === r.pid} disabled={r.kind === 'System'} aria-label="Quit {r.name}"
+              use:hold={{ ms: 600, onhold: () => { ready = null; armed = r.pid }, ontap: () => tapQuit(r) }}>
+              {#if ready === r.pid}Quit{:else}<Icon name="x" size={15} stroke={2.2} />{/if}
+            </button>
           {/if}
         </div>
       {:else}
@@ -91,25 +102,27 @@
   .mi { display: flex; justify-content: space-between; align-items: center; width: 100%; height: 40px; padding: 0 10px; border-radius: 8px; font-size: 14px; }
   .mi:active { background: var(--card-3); }
   .mi :global(svg) { color: var(--accent); }
-  .table { flex: 1; display: flex; flex-direction: column; padding: 6px 8px 6px 14px; min-height: 0; }
-  .th, .tr { display: grid; grid-template-columns: 28px 1fr 100px 70px 90px 84px; gap: 12px; align-items: center; }
+  .table { flex: 1; display: flex; flex-direction: column; padding: 8px 10px 8px 18px; min-height: 0; }
+  .th, .tr { display: grid; grid-template-columns: 30px 1fr 100px 70px 90px 72px; gap: 12px; align-items: center; }
   .th { font-size: 11px; font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.05em; height: 28px; }
   .r { text-align: right; }
   .body { flex: 1; min-height: 0; }
-  .tr { height: 48px; border-top: 1px solid rgba(255,255,255,0.05); transition: background 0.25s; border-radius: 12px; padding-right: 4px; }
-  .tr.armed { background: rgba(255, 69, 58, 0.22); border-color: transparent; }
+  .tr { height: 56px; transition: background 0.25s; border-radius: 14px; padding-right: 4px; }
+  .tr.armed { background: rgba(255, 69, 58, 0.22); }
   .tr.busy { opacity: 0.5; }
   .name { font-size: 14px; font-weight: 500; }
   .kind { font-size: 12px; color: var(--text-3); }
   .num { font-size: 13px; color: var(--text-2); font-weight: 500; }
   .num.hot { color: var(--orange); }
   .quit {
-    position: relative; height: 34px; border-radius: 17px; background: rgba(255, 69, 58, 0.16); color: var(--red);
-    font-size: 13px; font-weight: 600; overflow: hidden; transition: transform 0.35s var(--spring);
+    position: relative; height: 34px; border-radius: 17px; background: transparent; color: var(--text-3);
+    display: grid; place-items: center; justify-self: end; width: 34px;
+    font-size: 13px; font-weight: 600; overflow: hidden; transition: transform 0.35s var(--spring), width 0.25s var(--spring), background 0.2s, color 0.2s;
   }
-  .quit:disabled { opacity: 0.3; }
+  .quit:disabled { opacity: 0; }
+  .quit.ready { width: 64px; background: rgba(255, 69, 58, 0.18); color: var(--red); }
   .quit:active { transform: scale(0.94); }
-  .quit::before { content: ''; position: absolute; inset: 0; background: rgba(255, 69, 58, 0.35); transform-origin: left; transform: scaleX(0); }
+  .quit::before { content: ''; position: absolute; inset: 0; background: rgba(255, 69, 58, 0.3); transform-origin: left; transform: scaleX(0); }
   .quit:global(.holding)::before { transform: scaleX(1); transition: transform var(--hold-ms) linear; }
   .confirm { grid-column: 4 / 7; display: flex; gap: 8px; justify-content: flex-end; }
   .cancel, .force { height: 36px; padding: 0 16px; border-radius: 18px; font-size: 13px; font-weight: 600; }
