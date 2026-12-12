@@ -21,7 +21,29 @@ final class OnAirModule: @unchecked Sendable {
     let browser: BrowserMediaModule
     private let lock = NSLock()
     private var since: Date?
-    private var meetTab: (w: Int, t: Int)?
+    /// Where the last browser meeting tab was found: which browser, and its window and tab index.
+    private var meetTab: (browser: BrowserRef, w: Int, t: Int)?
+
+    struct BrowserRef: Equatable { var name: String; var bundleId: String }
+    /// Chromium browsers with an AppleScript tab dictionary. A Meet call can be in any of them,
+    /// not only the configured one (e.g. Dia as the main browser, Brave as a fallback).
+    static let knownBrowsers: [BrowserRef] = [
+        .init(name: "Dia", bundleId: "company.thebrowser.dia"),
+        .init(name: "Brave Browser", bundleId: "com.brave.Browser"),
+        .init(name: "Google Chrome", bundleId: "com.google.Chrome"),
+        .init(name: "Arc", bundleId: "company.thebrowser.Browser"),
+        .init(name: "Microsoft Edge", bundleId: "com.microsoft.edgemac"),
+    ]
+
+    /// Running browsers to search, the configured one first.
+    func runningBrowsers() -> [BrowserRef] {
+        let configured = BrowserRef(name: browser.appName, bundleId: config.value.browser.bundleId)
+        var seen = Set<String>(), out: [BrowserRef] = []
+        for b in [configured] + Self.knownBrowsers where !b.bundleId.isEmpty && seen.insert(b.bundleId).inserted {
+            if !NSRunningApplication.runningApplications(withBundleIdentifier: b.bundleId).isEmpty { out.append(b) }
+        }
+        return out
+    }
 
     init(hub: Hub, config: ConfigHolder, keys: KeySender, audio: AudioModule, calendar: CalendarModule, browser: BrowserMediaModule) {
         self.hub = hub; self.config = config; self.keys = keys; self.audio = audio; self.calendar = calendar; self.browser = browser
@@ -64,21 +86,30 @@ final class OnAirModule: @unchecked Sendable {
         let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         let running = apps.filter { !$0.bundleId.isEmpty && !NSRunningApplication.runningApplications(withBundleIdentifier: $0.bundleId).isEmpty }
         if let f = running.first(where: { $0.bundleId == front }) { return f }
-        // Zoom/Teams before Slack/FaceTime, which are often open without a call.
-        if let r = running.first(where: { $0.name == "Zoom" || $0.name == "Teams" }) { return r }
+        // A meeting tab next: Zoom and Teams often stay open in the background without a call,
+        // while a Meet tab is usually only open during one.
         for app in apps where app.bundleId.isEmpty {
             if let needle = app.urlContains, let loc = await findTab(containing: needle) {
                 lock.withLock { meetTab = loc }
                 return app
             }
         }
+        lock.withLock { meetTab = nil }
+        // Zoom/Teams before Slack/FaceTime, which are often open without a call.
+        if let r = running.first(where: { $0.name == "Zoom" || $0.name == "Teams" }) { return r }
         return running.first
     }
 
-    func findTab(containing needle: String) async -> (w: Int, t: Int)? {
-        guard browser.app != nil else { return nil }
+    func findTab(containing needle: String) async -> (browser: BrowserRef, w: Int, t: Int)? {
+        for b in runningBrowsers() {
+            if let loc = await findTab(containing: needle, in: b) { return (b, loc.w, loc.t) }
+        }
+        return nil
+    }
+
+    func findTab(containing needle: String, in b: BrowserRef) async -> (w: Int, t: Int)? {
         let s = """
-        tell application \(Shell.asString(browser.appName))
+        tell application \(Shell.asString(b.name))
           set wi to 0
           repeat with w in windows
             set wi to wi + 1
@@ -137,12 +168,25 @@ final class OnAirModule: @unchecked Sendable {
         if app.bundleId.isEmpty {
             // Google Meet in the browser: click its buttons with JavaScript, else use its shortcuts.
             guard let loc = lock.withLock({ meetTab }) else { throw AgentError("Meet tab not found") }
-            if let js = Self.meetJS[action],
-               let out = try? await Shell.osascript("tell application \(Shell.asString(browser.appName)) to execute tab \(loc.t) of window \(loc.w) javascript \(Shell.asString(js))"),
-               out == "ok" { return }
+            let name = Shell.asString(loc.browser.name)
+            var jsError: Error?
+            if let js = Self.meetJS[action] {
+                do {
+                    if try await Shell.osascript("tell application \(name) to execute tab \(loc.t) of window \(loc.w) javascript \(Shell.asString(js))") == "ok" { return }
+                } catch { jsError = error }
+            }
             let combo = ["mute": app.mute, "camera": app.camera, "share": app.share, "leave": app.leave][action] ?? ""
-            guard !combo.isEmpty, let b = browser.app else { throw AgentError("\(app.name) has no shortcut for \(action)") }
-            try await Shell.osascript("tell application \(Shell.asString(browser.appName))\nset index of window \(loc.w) to 1\nfocus tab \(loc.t) of window 1\nend tell")
+            guard !combo.isEmpty,
+                  let b = NSRunningApplication.runningApplications(withBundleIdentifier: loc.browser.bundleId).first else {
+                if jsError != nil {
+                    throw AgentError("turn on View > Developer > Allow JavaScript from Apple Events in \(loc.browser.name)")
+                }
+                throw AgentError("\(app.name) has no shortcut for \(action)")
+            }
+            // Dia selects a tab with `focus`; Chrome, Brave and Edge with the window's active tab index.
+            let select = loc.browser.bundleId == "company.thebrowser.dia"
+                ? "focus tab \(loc.t) of window 1" : "set active tab index of window 1 to \(loc.t)"
+            try await Shell.osascript("tell application \(name)\nset index of window \(loc.w) to 1\n\(select)\nend tell")
             try await keys.send(combo, to: b, restoreFocus: true)
             return
         }
